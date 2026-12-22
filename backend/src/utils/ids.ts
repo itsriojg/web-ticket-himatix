@@ -1,15 +1,24 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 
 export function uuid(): string {
   return randomUUID();
 }
 
-export function generateOpaqueToken(bytes = 48): string {
+export function generateOpaqueToken(bytes = 32): string {
   return randomBytes(bytes).toString('base64url');
 }
 
 export function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
+}
+
+export function constantTimeEqual(a: string, b: string): boolean {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  if (left.length !== right.length) {
+    return false;
+  }
+  return timingSafeEqual(left, right);
 }
 
 const codeAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -23,25 +32,11 @@ export function randomCode(length = 8): string {
   return code;
 }
 
-export function generateReadableCode(prefix: string, length = 8): string {
-  return `${prefix}-${randomCode(length)}`;
+export function generateOrderCode(): string {
+  return `EXP-${randomCode(6)}`;
 }
 
-export function generateOrderNumber(now = new Date()): string {
-  const date = [
-    String(now.getUTCFullYear()).slice(-2),
-    String(now.getUTCMonth() + 1).padStart(2, '0'),
-    String(now.getUTCDate()).padStart(2, '0'),
-  ].join('');
-  return `HTX-${date}-${randomCode(8)}`;
-}
-
-export function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 160);
+export function generateTicketCode(): string {
+  // String acak panjang dan tidak berurutan; dipakai sebagai isi QR.
+  return randomBytes(24).toString('base64url');
 }

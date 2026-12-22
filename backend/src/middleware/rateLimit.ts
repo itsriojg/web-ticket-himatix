@@ -14,7 +14,7 @@ const baseOptions = {
   legacyHeaders: false,
 };
 
-export const loginLimiter = rateLimit({
+export const adminLoginLimiter = rateLimit({
   ...baseOptions,
   windowMs: 15 * 60 * 1000,
   limit: 20,
@@ -26,37 +26,44 @@ export const loginLimiter = rateLimit({
   handler: jsonHandler('Terlalu banyak percobaan masuk. Coba lagi dalam beberapa menit.'),
 });
 
-export const registerLimiter = rateLimit({
-  ...baseOptions,
-  windowMs: 60 * 60 * 1000,
-  limit: 10,
-  handler: jsonHandler('Terlalu banyak pendaftaran dari jaringan ini. Coba lagi nanti.'),
-});
-
-export const refreshLimiter = rateLimit({
-  ...baseOptions,
-  windowMs: 15 * 60 * 1000,
-  limit: 120,
-  handler: jsonHandler('Terlalu banyak permintaan sesi. Coba lagi nanti.'),
-});
-
 export const publicReadLimiter = rateLimit({
   ...baseOptions,
   windowMs: 60 * 1000,
-  limit: 300,
+  limit: 1000,
   handler: jsonHandler('Terlalu banyak permintaan. Mohon tunggu sebentar.'),
+});
+
+export const captchaLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: 60 * 1000,
+  limit: 120,
+  handler: jsonHandler('Terlalu banyak permintaan CAPTCHA. Mohon tunggu sebentar.'),
 });
 
 export const orderWriteLimiter = rateLimit({
   ...baseOptions,
   windowMs: 60 * 1000,
-  limit: 30,
+  limit: 60,
   handler: jsonHandler('Terlalu banyak permintaan pesanan. Coba lagi sebentar lagi.'),
 });
 
-export const checkinLimiter = rateLimit({
+export const uploadLimiter = rateLimit({
   ...baseOptions,
   windowMs: 60 * 1000,
-  limit: 90,
+  limit: 60,
+  handler: jsonHandler('Terlalu banyak unggahan. Coba lagi sebentar lagi.'),
+});
+
+export const lookupLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: 15 * 60 * 1000,
+  limit: 120,
+  handler: jsonHandler('Terlalu banyak percobaan pencarian. Coba lagi nanti.'),
+});
+
+export const scanLimiter = rateLimit({
+  ...baseOptions,
+  windowMs: 60 * 1000,
+  limit: 300,
   handler: jsonHandler('Terlalu banyak pemindaian. Mohon tunggu sebentar.'),
 });

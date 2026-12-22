@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom';
 import { PublicNavbar } from '@/components/PublicNavbar';
 import { PublicFooter } from '@/components/PublicFooter';
 import { SiteBackground } from '@/components/SiteBackground';
+import { FloatingWhatsApp } from '@/components/FloatingWhatsApp';
 
 export function PublicLayout() {
   return (
@@ -12,6 +13,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
       <PublicFooter />
+      <FloatingWhatsApp />
     </div>
   );
 }

@@ -1,179 +1,113 @@
-# DEVELOPMENT — HIMATIX
+# DEVELOPMENT HIMATIX Exporia
 
-Panduan setup lokal, command, struktur, dan workflow.
+## Prasyarat
 
----
+1. Node.js 20 atau lebih baru.
+2. npm 10 atau lebih baru.
+3. Docker dan Docker Compose.
+4. Git.
 
-## 1. Prasyarat
+## Setup pertama kali
 
-- Node.js LTS (diuji pada Node 24) dan npm 10+.
-- MySQL 8 (lokal: Laragon `mysql-8.0.30`; alternatif: Docker Compose).
-- Redis 7+ (lokal: Laragon Redis; alternatif: Docker Compose).
-- Git.
+1. Clone branch feat/exporia lalu masuk ke foldernya.
 
-> MariaDB tidak direkomendasikan karena berbeda dari target production MySQL 8.
-
-## 2. Struktur Repository
-
-```text
-himatix/
-├── frontend/                  # React + Vite + TypeScript + Tailwind CSS
-│   └── src/
-│       ├── app/               # provider, router
-│       ├── components/        # UI reusable + layout pieces
-│       ├── features/          # modul per domain (auth, events)
-│       ├── hooks/
-│       ├── layouts/           # public, dashboard
-│       ├── lib/               # api client, utils, format
-│       ├── pages/
-│       ├── routes/
-│       ├── services/          # pemanggilan API per domain
-│       ├── stores/            # state global (auth)
-│       └── types/
-├── backend/                   # Express + TypeScript
-│   ├── src/
-│   │   ├── config/            # env, logger
-│   │   ├── database/          # knex instance, migrator, seeder
-│   │   ├── middleware/        # auth, rbac, error, rate limit, validate
-│   │   ├── modules/           # auth, users, events, health
-│   │   ├── utils/             # errors, response, tokens
-│   │   ├── app.ts
-│   │   └── server.ts
-│   └── tests/
-├── database/
-│   ├── migrations/
-│   └── seeds/
-├── docs/
-├── docker-compose.yml
-└── package.json               # npm workspaces
+```bash
+git clone -b feat/exporia https://github.com/Minn865/HIMATIX-main.git himatix
+cd himatix
 ```
 
-## 3. Environment
+2. Install dependency.
 
-Backend (`backend/.env`) — salin dari `backend/.env.example`:
-
-```env
-NODE_ENV=development
-PORT=5000
-APP_URL=http://localhost:5173
-API_URL=http://localhost:5000
-CORS_ORIGINS=http://localhost:5173
-
-# Opsi A: DATABASE_URL (menang jika diisi)
-DATABASE_URL=
-# Opsi B: komponen DB
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=
-DB_NAME=himatix_dev
-
-REDIS_URL=redis://127.0.0.1:6379
-JWT_ACCESS_SECRET=<32+ byte acak>
-ACCESS_TOKEN_TTL=15m
-REFRESH_TOKEN_TTL_DAYS=30
-BCRYPT? (tidak dipakai; hashing memakai argon2id)
-
-PAYMENT_PROVIDER=
-PAYMENT_API_KEY=
-PAYMENT_WEBHOOK_SECRET=
-EMAIL_PROVIDER=
-EMAIL_API_KEY=
-EMAIL_FROM=
-STORAGE_ENDPOINT=
-STORAGE_REGION=
-STORAGE_BUCKET=
-STORAGE_ACCESS_KEY=
-STORAGE_SECRET_KEY=
+```bash
+npm install
 ```
 
-Frontend (`frontend/.env`):
+3. Salin environment backend lalu isi JWT_ACCESS_SECRET dengan teks acak minimal 32 karakter.
 
-```env
-VITE_API_BASE_URL=http://localhost:5000/api/v1
+```bash
+cp backend/.env.example backend/.env
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-## 4. Menjalankan Database
+4. Salin environment frontend.
 
-### Opsi A — Laragon (dipakai saat ini)
-
-1. Buka Laragon → **Start All** (MySQL + Redis), atau jalankan `mysqld` manual.
-2. Pastikan MySQL di port 3306 dan Redis di 6379.
-3. Buat database bila belum ada:
-
-```powershell
-& "C:\laragon\bin\mysql\mysql-8.0.30-winx64\bin\mysql.exe" -uroot -e "CREATE DATABASE IF NOT EXISTS himatix_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+```bash
+cp frontend/.env.example frontend/.env
 ```
 
-### Opsi B — Docker Compose
+Isi frontend/.env adalah VITE_API_BASE_URL=http://localhost:5000/api/v1.
+
+5. Nyalakan MySQL dan Redis.
 
 ```bash
 docker compose up -d
+docker compose ps
 ```
 
-MySQL tersedia di **port 3307** (menghindari konflik dengan MySQL lokal), Redis di 6379. Sesuaikan `DB_PORT=3307` dan kredensial pada `backend/.env`.
+Pastikan himatix-mysql dan himatix-redis berstatus healthy.
 
-## 5. Instalasi
+6. Jalankan migration dan seed.
 
-```powershell
-npm install
-Copy-Item backend/.env.example backend/.env
-Copy-Item frontend/.env.example frontend/.env
+```bash
+npm run setup
 ```
 
-Isi secret JWT di `backend/.env` (contoh generate):
+7. Jalankan development.
 
-```powershell
-node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```bash
+npm run dev
 ```
 
-## 6. Command
+API berjalan di http://localhost:5000/api/v1 dan web berjalan di http://localhost:5173.
 
-Dari root:
+Default Docker Compose memakai MySQL 8.4 di 127.0.0.1 port 3307 dengan database db_exporia dan user exporia dengan password exporia_local_password. Redis 7 berjalan di 127.0.0.1 port 6379. Volume persistennya adalah exporia_mysql_data dan exporia_redis_data.
 
-| Command | Fungsi |
-|---|---|
-| `npm run dev` | Jalankan backend (5000) + frontend (5173) bersamaan |
-| `npm run dev:api` | Backend saja |
-| `npm run dev:web` | Frontend saja |
-| `npm run db:migrate` | Jalankan migration |
-| `npm run db:rollback` | Rollback batch terakhir |
-| `npm run db:seed` | Seed development (hanya `NODE_ENV != production`) |
-| `npm run db:reset` | Rollback semua + migrate + seed (development) |
-| `npm run lint` | ESLint backend + frontend |
-| `npm run typecheck` | `tsc --noEmit` backend + frontend |
-| `npm run build` | Build backend + frontend |
-| `npm test` | Test backend (Vitest) |
-| `npm run format` | Prettier |
+## Akun seed development
 
-## 7. Migration & Seed
+1. Role admin dengan email admin@himatix.dev dan password Password123!
+2. Role petugas dengan email petugas@himatix.dev dan password Password123!
 
-- Migration berada di `database/migrations` dengan nama timestamped.
-- Seed di `database/seeds`, **ditolak** jika `NODE_ENV=production`.
-- Data seed diberi label `isSeed`/keterangan jelas dan hanya untuk development.
-- Setiap perubahan schema wajib disertai migration + update `docs/ERD.md`.
+Seed juga membuat acara Exporia HIMATIF 2027 dan empat jenis tiket, yaitu Seminar Rp50.000, Malam Puncak Rp75.000, Terusan Rp110.000, dan Futsal Rp120.000 per tim dengan kuota 8. Gambar QRIS harus diunggah melalui dashboard.
 
-## 8. Testing
+## Scripts
 
-- Framework: **Vitest** + **Supertest**.
-- Test yang membutuhkan database memakai database terpisah (`himatix_test`) yang di-migrate otomatis pada setup.
-- Jalankan: `npm test`.
-- Test wajib tidak dinonaktifkan untuk membuat pipeline hijau.
+1. npm run dev menjalankan API dan web bersamaan.
+2. npm run dev:api menjalankan backend dengan tsx watch.
+3. npm run dev:web menjalankan frontend dengan Vite.
+4. npm run setup menjalankan migration lalu seed.
+5. npm run build membangun backend dan frontend.
+6. npm run typecheck memeriksa tipe seluruh workspace.
+7. npm run lint menjalankan ESLint seluruh workspace.
+8. npm run test menjalankan test backend dengan Vitest.
+9. npm run db:migrate menjalankan migration.
+10. npm run db:rollback melakukan rollback batch migration terakhir.
+11. npm run db:seed mengisi ulang data development.
+12. npm run db:reset melakukan rollback semua migration, migrate ulang, lalu seed dan hanya boleh di non-production.
 
-## 9. Alur Kerja
+## Test backend
 
-1. Baca `AGENT.md`, `README.md`, dan dokumen terkait.
-2. Kerjakan per fase; jangan mencampur banyak fase dalam satu perubahan.
-3. Jalankan `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` sebelum menyatakan selesai.
-4. Perbarui `docs/PROGRESS.md`.
+```bash
+npm run test
+```
 
-## 10. Troubleshooting
+Test memakai database terpisah db_exporia_test di MySQL port 3307 dan otomatis menyiapkan serta membersihkan data di tests/global-setup.ts.
 
-| Gejala | Solusi |
-|---|---|
-| `ECONNREFUSED 3306` | MySQL belum berjalan; start Laragon/Docker |
-| `ER_ACCESS_DENIED_ERROR` | Cek `DB_USER`/`DB_PASSWORD` di `backend/.env` |
-| Port 5173/5000 dipakai | Ubah `PORT` (backend) atau `server.port`/`--port` (frontend) |
-| Cookie refresh tidak tersimpan | Pastikan frontend dan backend di origin yang diizinkan; `credentials: 'include'` aktif |
-| Migration gagal karena FK | Rollback lalu migrate ulang dari database kosong |
-| `@node-rs/argon2` gagal install | Pastikan platform win32-x64/linux-x64 didukung; alternatif `bcryptjs` (dokumentasikan perubahan) |
+Script test memakai kredensial root MySQL lewat DB_TEST_ADMIN_USER dan DB_TEST_ADMIN_PASSWORD untuk menyiapkan database test dan memberi akses ke user exporia. Aplikasi tetap memakai user non-root.
+
+Cakupan test meliputi CAPTCHA sekali pakai, batas tiga pending per NIM, kode unik 100 sampai 999, validasi form, unggah bukti, pesanan berbukti yang tidak kedaluwarsa, expiry dan pelepasan slot, sepuluh pendaftaran futsal paralel dengan maksimal delapan sukses, enam scan paralel QR yang sama dengan satu sukses, sesi Terusan, ganti pemain futsal, RBAC petugas, kode offline, dan unggah QRIS.
+
+Test membutuhkan sekitar satu sampai dua menit karena menguji konkurensi database.
+
+## Menambah migration
+
+Buat file baru di database/migrations dengan urutan timestamp, lalu jalankan npm run db:migrate.
+
+Koneksi Knex memakai konfigurasi di backend/src/database/knex.ts. Helper migration dan database memakai DATABASE_URL bila diisi, dan jika kosong memakai komponen DB_*.
+
+## Catatan pengembangan
+
+1. Frontend development di port 5173 dan API di port 5000 berbeda origin. Cookie admin memakai credentials include dan CORS whitelist di CORS_ORIGINS. Pastikan origin frontend tercantum.
+2. Bukti bayar di dashboard diambil sebagai Blob lewat api.getBlob, bukan img src langsung, karena aturan SameSite cookie.
+3. Kamera scan dengan jsqr membutuhkan HTTPS atau localhost. Jika diakses lewat IP HTTP biasa, gunakan input kode manual.
+4. Folder backend/storage/bukti dan backend/storage/qris tidak boleh dipublikasikan sebagai static file.
+5. Untuk production, set NODE_ENV=production, pakai HTTPS, pastikan cookie secure, ganti kredensial seed, dan siapkan backup rutin.

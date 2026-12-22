@@ -6,16 +6,17 @@ import pinoHttp from 'pino-http';
 import { env } from './config/env';
 import { logger } from './config/logger';
 import { errorHandler, notFound } from './middleware/error';
-import { authRouter } from './modules/auth/auth.routes';
-import { usersRouter } from './modules/users/users.routes';
-import { adminRouter } from './modules/admin/admin.routes';
-import { eventCategoriesRouter, eventsRouter } from './modules/events/events.routes';
-import { ordersRouter, ticketsRouter } from './modules/orders/orders.routes';
-import { organizerRouter } from './modules/organizer/organizer.routes';
-import { checkinRouter } from './modules/checkin/checkin.routes';
+import { ensureStorageDirs } from './utils/storage';
 import { healthRouter } from './modules/health/health.routes';
+import { acaraRouter, jenisTiketRouter } from './modules/acara/acara.routes';
+import { captchaRouter } from './modules/captcha/captcha.routes';
+import { pesananRouter, tiketSayaRouter } from './modules/pesanan/pesanan.routes';
+import { adminAuthRouter } from './modules/admin/admin-auth.routes';
+import { adminRouter } from './modules/admin/admin.routes';
+import { scanRouter } from './modules/scan/scan.routes';
 
 export function createApp(): express.Express {
+  ensureStorageDirs();
   const app = express();
 
   app.set('trust proxy', 1);
@@ -38,7 +39,7 @@ export function createApp(): express.Express {
       },
       credentials: true,
       methods: ['GET', 'POST', 'PATCH', 'PUT', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'Authorization'],
+      allowedHeaders: ['Content-Type', 'Authorization', 'X-Order-Token'],
     }),
   );
 
@@ -52,15 +53,14 @@ export function createApp(): express.Express {
   );
 
   app.use('/api/v1/health', healthRouter);
-  app.use('/api/v1/auth', authRouter);
-  app.use('/api/v1/users', usersRouter);
+  app.use('/api/v1/acara', acaraRouter);
+  app.use('/api/v1/jenis-tiket', jenisTiketRouter);
+  app.use('/api/v1/captcha', captchaRouter);
+  app.use('/api/v1/pesanan', pesananRouter);
+  app.use('/api/v1/tiket-saya', tiketSayaRouter);
+  app.use('/api/v1/admin/auth', adminAuthRouter);
   app.use('/api/v1/admin', adminRouter);
-  app.use('/api/v1/events', eventsRouter);
-  app.use('/api/v1/event-categories', eventCategoriesRouter);
-  app.use('/api/v1/orders', ordersRouter);
-  app.use('/api/v1/tickets', ticketsRouter);
-  app.use('/api/v1/organizer', organizerRouter);
-  app.use('/api/v1/checkin', checkinRouter);
+  app.use('/api/v1/scan', scanRouter);
 
   app.use(notFound);
   app.use(errorHandler);

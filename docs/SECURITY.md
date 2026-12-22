@@ -1,104 +1,51 @@
-# SECURITY — HIMATIX
+# SECURITY HIMATIX Exporia
 
-**Versi:** 0.2 (Phase 2/3 inti)
-**Status:** Baseline. Wajib diperbarui setiap ada perubahan auth, data, atau integrasi.
+## Autentikasi dan otorisasi admin
 
----
+1. Akun admin individual tersimpan di tabel admin dan password di-hash memakai Argon2.
+2. Login menerbitkan JWT yang disimpan di cookie httpOnly bernama exporia_admin_session dengan sameSite lax dan secure di production. Header Authorization Bearer juga diterima untuk kebutuhan tooling, tetapi browser memakai cookie.
+3. Setiap request admin memeriksa ulang token, keberadaan akun, dan status aktif di database.
+4. Role admin mendapat akses dashboard lengkap, sedangkan role petugas hanya mendapat endpoint scan. Endpoint dashboard memakai middleware authorizeAdmin untuk role admin.
+5. Perubahan status pesanan mencatat admin_id di pesanan_status_log.
 
-## 1. Prinsip
+## Akses data pembeli
 
-- Least privilege dan defense in depth.
-- Jangan percaya input client: `user_id`, `organizer_id`, `role`, harga, diskon, status pembayaran divalidasi di server.
-- Secret hanya di environment backend/secret manager; tidak pernah di source, frontend bundle, atau log.
-- Otorisasi di backend, bukan hanya menyembunyikan UI.
+1. Pembeli tidak punya akun. Detail pesanan membutuhkan header X-Order-Token berupa link token acak panjang atau login admin.
+2. Halaman Tiket Saya dapat dibuka lewat link unik atau kombinasi kode pesanan dan NIM, bukan NIM saja.
+3. Perbandingan token memakai constant-time compare.
 
-## 2. Autentikasi
+## Database
 
-| Aspek | Keputusan |
-|---|---|
-| Password hashing | Argon2id (`@node-rs/argon2`), parameter default library yang aman |
-| Access token | JWT HS256, TTL 15 menit, disimpan di memori frontend (tidak di localStorage) |
-| Refresh token | Opaque random 32 byte, disimpan sebagai **hash SHA-256** di DB, di cookie `himatix_rt` |
-| Cookie refresh | `httpOnly`, `secure` (production), `sameSite=lax`, `path=/api/v1/auth` |
-| Rotasi | Setiap refresh menerbitkan token baru dan me-revoke yang lama |
-| Reuse detection | Refresh token yang sudah dipakai → revoke seluruh family (`family_id`) |
-| Logout | Revoke token aktif + hapus cookie |
-| Session limit | Token kedaluwarsa dibersihkan; revoke massal dimungkinkan via family |
+1. Semua akses database melalui backend dan frontend tidak terhubung langsung ke MySQL.
+2. Query memakai Knex query builder dengan binding parameter atau prepared statement untuk menghindari SQL injection.
+3. Aplikasi terhubung memakai user MySQL khusus non-root bernama exporia. Kredensial root hanya dipakai test runner untuk membuat database test.
+4. Validasi input dilakukan ulang di backend dengan Zod memakai schema terpisah untuk body, params, dan query.
 
-Catatan: access token hanya di memori berarti reload halaman memicu `/auth/refresh` untuk memulihkan sesi. Ini mengurangi risiko XSS mencuri token permanen.
+## Unggah file
 
-## 3. Otorisasi
+1. Bukti bayar hanya JPG atau PNG yang dicek MIME dan magic bytes, maksimal 5 MB, disimpan di backend/storage/bukti di luar folder public dan tidak dilacak Git, dengan nama file UUID dan permission 0640.
+2. Bukti bayar hanya dapat diakses lewat endpoint admin terautentikasi GET /admin/pesanan/:id/bukti dan dikirim dengan Cache-Control no-store.
+3. QRIS hanya JPG atau PNG maksimal 2 MB, disimpan di backend/storage/qris, dan diakses lewat endpoint gambar QRIS publik, bukan static directory.
+4. Tidak ada static file serving untuk folder storage.
 
-- RBAC: `roles`, `permissions`, `role_permissions`, `user_roles` untuk peran platform.
-- Peran organizer di-scope lewat `organizer_member_roles` (+ `organizer_members`); bukan `user_roles`.
-- Middleware `authorize(permission)` memeriksa permission efektif user untuk organizer yang menjadi anggota.
-- Tenant isolation: setiap query data organizer wajib difilter `organizer_id` dari membership, bukan dari input client.
-- Cegah IDOR: lookup resource + cek kepemilikan, jangan hanya cek keberadaan ID.
-- Aksi administratif (publish, pay, cancel, check-in, verify, user status) dicatat di `audit_logs`.
+## CAPTCHA dan anti-abuse
 
-## 4. Pencegahan Penyalahgunaan
+1. CAPTCHA dibuat server dalam bentuk SVG, disimpan sebagai hash SHA-256, berlaku lima menit, dan sekali pakai. Jawaban salah juga menghanguskan CAPTCHA.
+2. Setiap NIM maksimal memiliki tiga pesanan pending.
+3. Rate limit per endpoint berlaku untuk login admin berdasarkan IP dan email, CAPTCHA, pembuatan pesanan, unggah bukti, lookup Tiket Saya, scan, dan pembacaan publik.
+4. Pesanan pending tanpa bukti kedaluwarsa otomatis dan slot futsal terlepas saat expiry.
 
-- **Rate limiting:** auth, pembuatan order/pembayaran, dan validasi check-in dibatasi per IP/user. Endpoint publik berat dibatasi lebih longgar.
-- **Validasi input:** Zod di setiap endpoint; body/query/params dibatasi panjang dan tipe.
-- **Kuota & pembayaran:** kuota direservasi dalam transaksi dengan row lock; status order/tiket hanya berubah di server.
-- **Check-in:** token/kode divalidasi terhadap organizer scope, status tiket, dan row lock; check-in ganda ditolak.
-- **Error handling:** pesan generik untuk login gagal; detail internal hanya di log server.
-- **CORS:** allowlist origin dari `CORS_ORIGINS`; `credentials: true` hanya untuk origin terdaftar.
-- **Security headers:** Helmet (CSP disesuaikan, HSTS di production, `X-Content-Type-Options`, `Referrer-Policy`).
-- **Body size limit:** 1 MB untuk JSON (kecuali upload yang akan ditangani terpisah).
+## Integritas transaksi
 
-## 5. Perlindungan Data
+1. Kuota futsal dicek dalam satu transaksi dengan SELECT FOR UPDATE pada baris acara.
+2. Scan QR atomik memakai transaksi, FOR UPDATE, dan update bersyarat status active. Satu QR hanya bisa berpindah dari active ke used satu kali.
+3. QR terikat sesi. QR void dari pemain yang diganti atau pesanan yang dibatalkan akan ditolak.
+4. QR dibuat acak, non-berurutan, dan unik.
 
-- Tidak menyimpan data kartu; pembayaran saat ini **disimulasikan** dan belum melalui gateway.
-- `qr_token` tiket saat ini disimpan polos dan berfungsi sebagai bearer credential; jangan diekspos di luar pemilik tiket.
-- Data sensitif di log disaring (password, token, cookie, authorization header).
-- `audit_logs` tidak menyimpan secret; metadata dibatasi.
-- PII minimal: hanya yang dibutuhkan operasional.
-- Backup dan restore: prosedur akan ditetapkan di Phase 10.
-- Retensi: token kedaluwarsa dibersihkan periodik; log audit dipertahankan sesuai kebutuhan.
+## Operasional
 
-## 6. Threat Model Ringkas (Phase 2/3)
-
-| Ancaman | Mitigasi |
-|---|---|
-| Credential stuffing | Rate limit, pesan generik, argon2id, deteksi reuse refresh |
-| Token theft (XSS) | Access token in-memory, refresh httpOnly + sameSite, CSP |
-| CSRF pada refresh | Refresh hanya POST, cookie sameSite=lax, origin check |
-| IDOR antar organizer | Query difilter membership + permission |
-| Overselling / kuota bocor | Transaksi + row lock; kuota dilepas saat cancel/expire |
-| Check-in ganda | Status `valid` + row lock; konflik 409 |
-| QR tiket dicuri | QR hanya dikirim ke pemilik order; validasi organizer scope |
-| SQL injection | Knex parameterized query, tanpa string concat input |
-| Mass assignment | Schema Zod eksplisit; field server-controlled diabaikan |
-| Enumeration email | Pesan login/register seragam |
-| Brute force token/kode | Rate limit check-in + kode acak |
-
-## 7. Secret Management
-
-- `.env` tidak di-commit; hanya `.env.example`.
-- `JWT_ACCESS_SECRET` minimal 32 byte acak; berbeda per environment.
-- Secret rotation: access secret dapat dirotasi dengan masa transisi; refresh token di DB sehingga tidak terdampak.
-- Secret tidak muncul di response, log, maupun error.
-
-## 8. Checklist Sebelum Production (Phase 10)
-
-- [ ] HTTPS + HSTS + secure cookie.
-- [ ] Review CORS dan CSP final.
-- [ ] Dependency audit (`npm audit`) dan pembaruan.
-- [ ] Rate limit terdistribusi (Redis) untuk multi-instance.
-- [ ] Uji beban endpoint kritis.
-- [ ] Backup otomatis + uji restore.
-- [ ] Monitoring, alerting, dan log retention.
-- [ ] Review otorisasi seluruh endpoint dan uji cross-tenant.
-- [ ] Webhook signature + idempotency (Phase 4).
-- [ ] Prosedur insiden dan rotasi secret.
-
-## 9. Known Risks / Keterbatasan Saat Ini
-
-- Rate limiter default in-memory; pada multi-instance perlu store Redis (disiapkan Phase 10).
-- Belum ada verifikasi email (akan ditambahkan bersama modul notifikasi).
-- Belum ada 2FA.
-- Webhook/payment belum ada; pembayaran masih simulasi tanpa signature.
-- `qr_token` tiket belum di-hash; rencana hardening: hash + rotasi/revoke token.
-- Expiry order diproses lazy, belum ada job terjadwal; risiko kuota tertahan sementara sampai order dibaca.
-- CSP masih permisif untuk aset gambar eksternal; akan diperketat saat storage final ditentukan.
+1. Jalankan aplikasi di belakang HTTPS di production. Kamera scan membutuhkan secure context berupa HTTPS atau localhost.
+2. Atur JWT_ACCESS_SECRET acak minimal 32 karakter di setiap environment dan jangan pernah commit file .env.
+3. Ganti password akun admin demo sebelum production dan batasi akses dashboard.
+4. Backup database db_exporia dan folder backend/storage sebelum serta selama penjualan.
+5. Daftar kode offline di /admin/offline-paid bersifat sensitif dan jangan dibagikan ke publik.

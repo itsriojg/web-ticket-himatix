@@ -1,29 +1,24 @@
 import { ApiError, type ErrorDetail } from './errors';
-import { getAccessToken, setAccessToken } from './authToken';
-import type { ApiFailure, ApiSuccess } from '../types/api';
+import type { ApiFailure, ApiSuccess, PaginationMeta } from '../types/api';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000/api/v1';
+export const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:5000/api/v1';
+export const API_ORIGIN = API_BASE_URL.replace(/\/api\/v1\/?$/, '');
 
-type RefreshHandler = () => Promise<boolean>;
-
-let refreshHandler: RefreshHandler | null = null;
-
-export function setRefreshHandler(handler: RefreshHandler | null): void {
-  refreshHandler = handler;
-}
+type QueryValue = string | number | boolean | undefined | null;
 
 export interface RequestOptions {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
+  headers?: Record<string, string>;
   signal?: AbortSignal;
-  skipAuth?: boolean;
 }
 
-function buildUrl(path: string, query?: Record<string, string | number | boolean | undefined>): string {
+function buildUrl(path: string, query?: Record<string, QueryValue>): string {
   const url = new URL(`${API_BASE_URL}${path}`);
   if (query) {
     Object.entries(query).forEach(([key, value]) => {
-      if (value !== undefined && value !== '') {
+      if (value !== undefined && value !== null && value !== '') {
         url.searchParams.set(key, String(value));
       }
     });
@@ -56,97 +51,99 @@ function toApiError(payload: unknown, status: number): ApiError {
   return new ApiError(status, 'INTERNAL_ERROR', 'Terjadi kesalahan pada server.');
 }
 
-async function performRequest<T>(
+async function request<T>(
   path: string,
-  options: RequestOptions,
-  query?: Record<string, string | number | boolean | undefined>,
-  allowRefresh = true,
+  options: RequestOptions = {},
+  query?: Record<string, QueryValue>,
 ): Promise<T> {
-  const headers: Record<string, string> = {};
-  const token = getAccessToken();
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
+  let body: BodyInit | undefined;
 
-  if (options.body !== undefined) {
+  if (options.body instanceof FormData) {
+    body = options.body;
+  } else if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
-  }
-
-  if (token && !options.skipAuth) {
-    headers.Authorization = `Bearer ${token}`;
+    body = JSON.stringify(options.body);
   }
 
   const response = await fetch(buildUrl(path, query), {
     method: options.method ?? 'GET',
     headers,
     credentials: 'include',
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body,
     signal: options.signal,
   });
 
-  if (response.status === 401 && allowRefresh && refreshHandler && !options.skipAuth) {
-    const refreshed = await refreshHandler();
-    if (refreshed) {
-      return performRequest<T>(path, options, query, false);
-    }
-  }
-
   const payload = await parseBody(response);
-
   if (!response.ok) {
     throw toApiError(payload, response.status);
   }
-
   if (response.status === 204 || payload === null) {
     return undefined as T;
   }
-
   return (payload as ApiSuccess<T>).data;
 }
 
 async function requestWithMeta<T>(
   path: string,
   options: RequestOptions = {},
-  query?: Record<string, string | number | boolean | undefined>,
-): Promise<ApiSuccess<T>> {
-  const headers: Record<string, string> = {};
-  const token = getAccessToken();
-
-  if (options.body !== undefined) {
+  query?: Record<string, QueryValue>,
+): Promise<{ data: T; meta?: PaginationMeta }> {
+  const headers: Record<string, string> = { ...(options.headers ?? {}) };
+  let body: BodyInit | undefined;
+  if (options.body instanceof FormData) {
+    body = options.body;
+  } else if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(options.body);
   }
-  if (token && !options.skipAuth) {
-    headers.Authorization = `Bearer ${token}`;
-  }
-
   const response = await fetch(buildUrl(path, query), {
     method: options.method ?? 'GET',
     headers,
     credentials: 'include',
-    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+    body,
     signal: options.signal,
   });
-
   const payload = await parseBody(response);
-
   if (!response.ok) {
     throw toApiError(payload, response.status);
   }
-
   if (response.status === 204 || payload === null) {
-    return { success: true, data: undefined as T };
+    return { data: undefined as T };
   }
-
-  return payload as ApiSuccess<T>;
+  const success = payload as ApiSuccess<T>;
+  return { data: success.data, meta: success.meta };
 }
 
 export const api = {
-  get: <T>(path: string, query?: Record<string, string | number | boolean | undefined>) =>
-    performRequest<T>(path, { method: 'GET' }, query),
-  getWithMeta: <T>(path: string, query?: Record<string, string | number | boolean | undefined>) =>
-    requestWithMeta<T>(path, { method: 'GET' }, query),
-  post: <T>(path: string, body?: unknown, options: Partial<RequestOptions> = {}) =>
-    performRequest<T>(path, { method: 'POST', body, ...options }),
-  patch: <T>(path: string, body?: unknown) =>
-    performRequest<T>(path, { method: 'PATCH', body }),
-  delete: <T>(path: string) => performRequest<T>(path, { method: 'DELETE' }),
+  get: <T>(path: string, query?: Record<string, QueryValue>, options?: RequestOptions) =>
+    request<T>(path, { method: 'GET', ...options }, query),
+  getWithMeta: <T>(
+    path: string,
+    query?: Record<string, QueryValue>,
+    options?: RequestOptions,
+  ) => requestWithMeta<T>(path, { method: 'GET', ...options }, query),
+  post: <T>(path: string, body?: unknown, options: RequestOptions = {}) =>
+    request<T>(path, { method: 'POST', body, ...options }),
+  patch: <T>(path: string, body?: unknown, options: RequestOptions = {}) =>
+    request<T>(path, { method: 'PATCH', body, ...options }),
+  delete: <T>(path: string, options: RequestOptions = {}) =>
+    request<T>(path, { method: 'DELETE', ...options }),
+  upload: <T>(path: string, formData: FormData, options: RequestOptions = {}) =>
+    request<T>(path, { method: 'POST', body: formData, ...options }),
+  getBlob: async (path: string, options: RequestOptions = {}): Promise<Blob> => {
+    const response = await fetch(buildUrl(path), {
+      method: 'GET',
+      credentials: 'include',
+      headers: options.headers,
+      signal: options.signal,
+    });
+    if (!response.ok) {
+      const payload = await parseBody(response).catch(() => null);
+      throw toApiError(payload, response.status);
+    }
+    return response.blob();
+  },
+  assetUrl: (path: string | null | undefined): string | null =>
+    path ? `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}` : null,
 };
-
-export { setAccessToken };

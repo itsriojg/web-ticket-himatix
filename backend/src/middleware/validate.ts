@@ -21,11 +21,12 @@ export function validate(schema: ZodTypeAny, source: Source = 'body'): RequestHa
       return;
     }
 
+    req.validatedBySource = { ...req.validatedBySource, [source]: result.data };
     req.validated = result.data;
     next();
   };
 }
 
-export function getValidated<T>(req: Request): T {
-  return req.validated as T;
+export function getValidated<T>(req: Request, source: Source = 'body'): T {
+  return (req.validatedBySource?.[source] ?? req.validated) as T;
 }

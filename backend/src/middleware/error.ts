@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import { logger } from '../config/logger';
 import { AppError, type ErrorDetail } from '../utils/errors';
@@ -33,6 +34,26 @@ export function errorHandler(
     res.status(400).json({
       success: false,
       error: { code: 'VALIDATION_ERROR', message: 'Data yang dikirim tidak valid.', details },
+    });
+    return;
+  }
+
+  if (error instanceof MulterError) {
+    const message =
+      error.code === 'LIMIT_FILE_SIZE'
+        ? 'Ukuran file terlalu besar. Maksimal 5 MB.'
+        : 'Upload file tidak valid.';
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message, details: [{ field: 'file', message }] },
+    });
+    return;
+  }
+
+  if (error instanceof SyntaxError && 'body' in error) {
+    res.status(400).json({
+      success: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Format JSON tidak valid.' },
     });
     return;
   }

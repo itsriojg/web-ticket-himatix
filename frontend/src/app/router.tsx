@@ -1,177 +1,96 @@
 import { createBrowserRouter } from 'react-router-dom';
 import { PublicLayout } from '@/layouts/PublicLayout';
-import { AuthLayout } from '@/layouts/AuthLayout';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
-import { RequireAuth, RequirePermission, RequireRole } from '@/routes/guards';
+import { AdminLayout } from '@/layouts/AdminLayout';
+import { AdminAuthProvider } from '@/features/admin/AdminAuthProvider';
+import { AdminOnly } from '@/routes/AdminOnly';
 import { HomePage } from '@/pages/HomePage';
-import { EventsPage } from '@/pages/EventsPage';
-import { EventDetailPage } from '@/pages/EventDetailPage';
-import { LoginPage } from '@/pages/LoginPage';
-import { RegisterPage } from '@/pages/RegisterPage';
-import { ForOrganizerPage, HelpPage, NotFoundPage, PrivacyPage, TermsPage } from '@/pages/StaticPages';
-import { CheckoutPage } from '@/pages/CheckoutPage';
+import { OrderPage } from '@/pages/OrderPage';
+import { FutsalOrderPage } from '@/pages/FutsalOrderPage';
 import { PaymentPage } from '@/pages/PaymentPage';
-import { OrderDetailPage } from '@/pages/OrderDetailPage';
-import { MyOrdersPage } from '@/pages/MyOrdersPage';
-import { MyTicketsPage } from '@/pages/MyTicketsPage';
-import { OrganizerEventsPage } from '@/pages/dashboard/OrganizerEventsPage';
-import { OrganizerEventDetailPage } from '@/pages/dashboard/OrganizerEventDetailPage';
-import {
-  OrganizerOrderDetailPage,
-  OrganizerOrdersPage,
-} from '@/pages/dashboard/OrganizerOrdersPage';
-import { AdminUsersPage } from '@/pages/dashboard/AdminUsersPage';
-import { AdminOrganizersPage } from '@/pages/dashboard/AdminOrganizersPage';
-import { DashboardIndexPage } from '@/pages/dashboard/DashboardIndexPage';
-import { ProfilePage } from '@/pages/dashboard/ProfilePage';
-import { OrganizerOverviewPage } from '@/pages/dashboard/OrganizerOverviewPage';
-import { CheckinOverviewPage } from '@/pages/dashboard/CheckinOverviewPage';
-import { AdminOverviewPage } from '@/pages/dashboard/AdminOverviewPage';
+import { TiketSayaPage } from '@/pages/TiketSayaPage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
+import { AdminLoginPage } from '@/pages/admin/AdminLoginPage';
+import { AdminOverviewPage } from '@/pages/admin/AdminOverviewPage';
+import { AdminOrdersPage } from '@/pages/admin/AdminOrdersPage';
+import { AdminOrderDetailPage } from '@/pages/admin/AdminOrderDetailPage';
+import { AdminTiketAcaraPage } from '@/pages/admin/AdminTiketAcaraPage';
+import { AdminFutsalPage } from '@/pages/admin/AdminFutsalPage';
+import { AdminOfflinePage } from '@/pages/admin/AdminOfflinePage';
+import { AdminScanPage } from '@/pages/admin/AdminScanPage';
 
 export const router = createBrowserRouter([
   {
     element: <PublicLayout />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'events', element: <EventsPage /> },
-      { path: 'events/:slug', element: <EventDetailPage /> },
+      { path: 'pesan', element: <OrderPage /> },
+      { path: 'pesan-futsal', element: <FutsalOrderPage /> },
+      { path: 'bayar/:kode', element: <PaymentPage /> },
+      { path: 'tiket-saya', element: <TiketSayaPage /> },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  {
+    path: 'admin/login',
+    element: <AdminLoginPage />,
+  },
+  {
+    path: 'admin',
+    element: (
+      <AdminAuthProvider>
+        <AdminLayout />
+      </AdminAuthProvider>
+    ),
+    children: [
       {
-        path: 'checkout/:slug',
+        index: true,
         element: (
-          <RequireAuth>
-            <CheckoutPage />
-          </RequireAuth>
+          <AdminOnly>
+            <AdminOverviewPage />
+          </AdminOnly>
         ),
       },
       {
         path: 'pesanan',
         element: (
-          <RequireAuth>
-            <MyOrdersPage />
-          </RequireAuth>
+          <AdminOnly>
+            <AdminOrdersPage />
+          </AdminOnly>
         ),
       },
       {
-        path: 'pesanan/:orderId',
+        path: 'pesanan/:id',
         element: (
-          <RequireAuth>
-            <OrderDetailPage />
-          </RequireAuth>
+          <AdminOnly>
+            <AdminOrderDetailPage />
+          </AdminOnly>
         ),
       },
       {
-        path: 'pesanan/:orderId/bayar',
+        path: 'futsal',
         element: (
-          <RequireAuth>
-            <PaymentPage />
-          </RequireAuth>
+          <AdminOnly>
+            <AdminFutsalPage />
+          </AdminOnly>
         ),
       },
       {
-        path: 'tiket-saya',
+        path: 'tiket',
         element: (
-          <RequireAuth>
-            <MyTicketsPage />
-          </RequireAuth>
-        ),
-      },
-      { path: 'bantuan', element: <HelpPage /> },
-      { path: 'untuk-organizer', element: <ForOrganizerPage /> },
-      { path: 'privasi', element: <PrivacyPage /> },
-      { path: 'syarat', element: <TermsPage /> },
-      { path: '*', element: <NotFoundPage /> },
-    ],
-  },
-  {
-    element: <AuthLayout />,
-    children: [
-      { path: 'masuk', element: <LoginPage /> },
-      { path: 'daftar', element: <RegisterPage /> },
-    ],
-  },
-  {
-    path: 'dashboard',
-    element: (
-      <RequireAuth>
-        <DashboardLayout />
-      </RequireAuth>
-    ),
-    children: [
-      { index: true, element: <DashboardIndexPage /> },
-      { path: 'profil', element: <ProfilePage /> },
-      {
-        path: 'organizer',
-        element: (
-          <RequireRole roles={['organizer_owner', 'organizer_admin', 'organizer_staff']}>
-            <OrganizerOverviewPage />
-          </RequireRole>
+          <AdminOnly>
+            <AdminTiketAcaraPage />
+          </AdminOnly>
         ),
       },
       {
-        path: 'organizer/events',
+        path: 'offline',
         element: (
-          <RequireRole roles={['organizer_owner', 'organizer_admin', 'organizer_staff']}>
-            <OrganizerEventsPage />
-          </RequireRole>
+          <AdminOnly>
+            <AdminOfflinePage />
+          </AdminOnly>
         ),
       },
-      {
-        path: 'organizer/events/:eventId',
-        element: (
-          <RequireRole roles={['organizer_owner', 'organizer_admin', 'organizer_staff']}>
-            <OrganizerEventDetailPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: 'organizer/orders',
-        element: (
-          <RequirePermission permission="order:read">
-            <OrganizerOrdersPage />
-          </RequirePermission>
-        ),
-      },
-      {
-        path: 'organizer/orders/:orderId',
-        element: (
-          <RequirePermission permission="order:read">
-            <OrganizerOrderDetailPage />
-          </RequirePermission>
-        ),
-      },
-      {
-        path: 'checkin',
-        element: (
-          <RequireRole roles={['checkin_staff']}>
-            <CheckinOverviewPage />
-          </RequireRole>
-        ),
-      },
-      {
-        path: 'admin',
-        element: (
-          <RequirePermission permission="user:manage">
-            <AdminOverviewPage />
-          </RequirePermission>
-        ),
-      },
-      {
-        path: 'admin/users',
-        element: (
-          <RequirePermission permission="user:manage">
-            <AdminUsersPage />
-          </RequirePermission>
-        ),
-      },
-      {
-        path: 'admin/organizers',
-        element: (
-          <RequirePermission permission="organizer:verify">
-            <AdminOrganizersPage />
-          </RequirePermission>
-        ),
-      },
-      { path: '*', element: <NotFoundPage /> },
+      { path: 'scan', element: <AdminScanPage /> },
     ],
   },
 ]);

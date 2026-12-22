@@ -1,43 +1,56 @@
 import type { Request, Response } from 'express';
 import { getValidated } from '../../middleware/validate';
-import { getRequestMeta } from '../../types/auth';
 import { sendOk } from '../../utils/http';
-import * as adminService from './admin.service';
-import type { z } from 'zod';
-import type { adminUsersQuerySchema, updateOrganizerStatusSchema, updateUserStatusSchema } from './admin.schema';
+import * as pesananService from '../pesanan/pesanan.service';
+import type {
+  AdminListPesananQuery,
+  AdminUpdateStatusInput,
+} from '../pesanan/pesanan.schema';
+import * as futsalService from '../futsal/futsal.service';
+import type { GantiPemainInput } from '../futsal/futsal.schema';
 
 export async function overview(_req: Request, res: Response): Promise<void> {
-  sendOk(res, await adminService.getOverview());
+  sendOk(res, await pesananService.getAdminOverview());
 }
 
-export async function users(req: Request, res: Response): Promise<void> {
-  const query = getValidated<z.infer<typeof adminUsersQuerySchema>>(req);
-  const { items, meta } = await adminService.listUsers(query);
-  sendOk(res, items, meta);
+export async function listOrders(req: Request, res: Response): Promise<void> {
+  const query = getValidated<AdminListPesananQuery>(req, 'query');
+  const result = await pesananService.listAdminOrders(query);
+  sendOk(res, result.items, result.meta);
 }
 
-export async function updateUserStatus(req: Request, res: Response): Promise<void> {
-  const input = getValidated<z.infer<typeof updateUserStatusSchema>>(req);
-  const user = await adminService.updateUserStatus(
-    req.auth!.user.id,
-    String(req.params.userId),
-    input.status,
-    getRequestMeta(req),
+export async function orderDetail(req: Request, res: Response): Promise<void> {
+  sendOk(res, await pesananService.getAdminOrderDetail(String(req.params.id)));
+}
+
+export async function updateStatus(req: Request, res: Response): Promise<void> {
+  const input = getValidated<AdminUpdateStatusInput>(req, 'body');
+  const detail = await pesananService.updateOrderStatus(
+    String(req.params.id),
+    input,
+    req.admin!,
   );
-  sendOk(res, user);
+  sendOk(res, detail);
 }
 
-export async function organizers(_req: Request, res: Response): Promise<void> {
-  sendOk(res, await adminService.listOrganizers());
+export async function buktiBayar(req: Request, res: Response): Promise<void> {
+  const file = await pesananService.getBuktiFile(String(req.params.id));
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Type', file.mime);
+  res.setHeader('Content-Disposition', `inline; filename="${file.filename}"`);
+  res.sendFile(file.filePath);
 }
 
-export async function updateOrganizerStatus(req: Request, res: Response): Promise<void> {
-  const input = getValidated<z.infer<typeof updateOrganizerStatusSchema>>(req);
-  const organizer = await adminService.updateOrganizerStatus(
-    req.auth!.user.id,
-    String(req.params.organizerId),
-    input.status,
-    getRequestMeta(req),
-  );
-  sendOk(res, organizer);
+export async function listFutsal(_req: Request, res: Response): Promise<void> {
+  sendOk(res, await futsalService.listFutsalTeams());
+}
+
+export async function gantiPemain(req: Request, res: Response): Promise<void> {
+  const params = getValidated<{ timId: string; anggotaId: string }>(req, 'params');
+  const input = getValidated<GantiPemainInput>(req, 'body');
+  sendOk(res, await futsalService.replaceFutsalMember(params.timId, params.anggotaId, input));
+}
+
+export async function offlinePaid(_req: Request, res: Response): Promise<void> {
+  sendOk(res, await pesananService.listOfflinePaidCodes());
 }

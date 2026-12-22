@@ -14,7 +14,7 @@ export function Logo({
     <Link
       to="/"
       className={cn('inline-flex items-center gap-2.5', className)}
-      aria-label="HIMATIX — kembali ke beranda"
+      aria-label="HIMATIX situs tiket Exporia HIMATIF 2027"
     >
       <LogoMark />
       <span className="flex flex-col leading-none">
@@ -33,7 +33,7 @@ export function Logo({
               variant === 'light' ? 'text-white/70' : 'text-ink-soft',
             )}
           >
-            Discover Events. Get Your Ticket. Be There.
+            Web Tiket Exporia HIMATIF 2027
           </span>
         ) : null}
       </span>

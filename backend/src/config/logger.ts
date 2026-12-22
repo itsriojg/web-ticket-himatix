@@ -8,11 +8,11 @@ export const logger = pino({
     paths: [
       'req.headers.authorization',
       'req.headers.cookie',
+      'req.headers["x-order-token"]',
       'res.headers["set-cookie"]',
       'password',
       'passwordHash',
-      'token',
-      'refreshToken',
+      'captchaAnswer',
     ],
     censor: '[redacted]',
   },

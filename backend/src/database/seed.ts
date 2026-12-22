@@ -1,6 +1,6 @@
 import { env } from '../config/env';
 import { db, closeDb } from './knex';
-import { runDevelopmentSeed } from './seeds/development';
+import { DEMO_ADMIN_PASSWORD, runDevelopmentSeed } from './seeds/development';
 
 async function main(): Promise<void> {
   if (env.isProduction) {
@@ -11,9 +11,9 @@ async function main(): Promise<void> {
 
   await runDevelopmentSeed(db);
   process.stdout.write('Seed development selesai.\n');
-  process.stdout.write('Akun demo (password: Password123!):\n');
-  process.stdout.write('  customer@himatix.dev | owner@himatix.dev | admin@himatix.dev\n');
-  process.stdout.write('  staff@himatix.dev | checkin@himatix.dev | superadmin@himatix.dev\n');
+  process.stdout.write(`Akun admin (password: ${DEMO_ADMIN_PASSWORD}):\n`);
+  process.stdout.write('  admin@himatix.dev   (admin)\n');
+  process.stdout.write('  petugas@himatix.dev (petugas scan)\n');
 }
 
 main()

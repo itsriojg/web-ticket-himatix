@@ -1,398 +1,173 @@
-# HIMATIX
+# HIMATIX Web Tiket Exporia HIMATIF 2027
 
-**HIMATIX** adalah platform ticketing event multi-organizer yang memungkinkan penyelenggara membuat dan mengelola event, menjual tiket secara online, memantau transaksi, serta melakukan check-in peserta menggunakan QR code.
+HIMATIX adalah website penjualan tiket digital untuk Exporia HIMATIF 2027 yang terdiri dari Seminar Nasional, Lomba Futsal, dan Malam Puncak. Pembeli tidak perlu membuat akun. Pembeli cukup memilih tiket, membayar QRIS statis sesuai nominal ditambah kode unik, mengunggah bukti bayar, lalu tiket QR terbit setelah admin memverifikasi pembayaran.
 
-Platform ini dirancang untuk berbagai jenis acara, mulai dari seminar, konser, festival, workshop, kompetisi, pameran, hingga acara komunitas.
+## Fitur pembeli
 
-> **Status proyek:** Pengembangan bertahap menuju aplikasi production-ready. Fitur yang belum terhubung ke backend, payment gateway, email provider, atau layanan eksternal tidak boleh ditampilkan seolah-olah sudah berfungsi.
+1. Pilihan tiket Seminar Nasional, Malam Puncak, Tiket Terusan dengan dua QR untuk Seminar dan Malam Puncak, serta Lomba Futsal per tim berisi lima pemain.
+2. Form pemesanan dengan validasi backend dan CAPTCHA.
+3. Nominal unik dari harga tiket ditambah kode unik 100 sampai 999.
+4. Halaman pembayaran berisi QRIS statis, kode pesanan, link unik, hitungan batas waktu, dan unggah bukti JPG atau PNG.
+5. Halaman Tiket Saya yang bisa dibuka lewat link unik atau kode pesanan ditambah NIM. QR hanya muncul setelah status pesanan paid.
+6. Tombol WhatsApp melayang di semua halaman. Pesan WhatsApp di halaman pembayaran dan Tiket Saya otomatis menyertakan kode pesanan.
 
----
+## Fitur dashboard admin
 
-## 1. Tujuan Produk
+1. Login akun admin individual dengan role admin dan petugas.
+2. Daftar pesanan default hanya menampilkan pesanan yang sudah mengunggah bukti bayar, lengkap dengan pencarian nama, NIM, kode, atau tim dan filter status.
+3. Detail pesanan untuk melihat bukti bayar secara privat, mengubah status antara pending, perlu_dicek, paid, dan cancelled, menulis catatan admin, serta melihat riwayat perubahan.
+4. Pengaturan acara meliputi nama, lokasi, deskripsi, batas kedaluwarsa, nomor WhatsApp, QRIS, dan tanggal buka atau tutup penjualan.
+5. Pengaturan tiket meliputi harga, kuota, status aktif, dan tombol tutup pendaftaran futsal.
+6. Daftar tim futsal dan ganti pemain. Pemain lama menjadi nonaktif, QR lama void, dan QR baru terbit.
+7. Daftar kode pesanan paid beserta QR untuk cadangan offline dengan opsi salin, cetak, dan unduh JSON.
+8. Halaman scan QR memakai kamera yang butuh HTTPS atau localhost, input kode manual, ringkasan kehadiran, dan riwayat scan terbaru.
 
-Membangun platform ticketing yang:
-- Memungkinkan banyak organizer mengelola event dari satu platform.
-- Memudahkan pengunjung menemukan event dan membeli tiket.
-- Mendukung pembayaran digital Indonesia melalui payment gateway.
-- Menghasilkan tiket elektronik dengan QR code unik.
-- Memungkinkan petugas memvalidasi tiket saat check-in.
-- Menyediakan pengelolaan transaksi, refund, komisi, dan pencairan dana.
-- Menyediakan panel Super Admin untuk mengelola keseluruhan platform.
+## Aturan bisnis
 
-## 2. Pengguna dan Hak Akses
+1. Lomba futsal maksimal delapan tim dan bisa diubah admin. Slot ditahan sejak pesanan dibuat lalu dilepas saat pesanan kedaluwarsa atau dibatalkan. Pengecekan kuota berjalan dalam satu transaksi database dengan row lock.
+2. Pesanan pending tanpa bukti bayar kedaluwarsa otomatis dengan default 24 jam. Pesanan yang sudah mengunggah bukti tidak kedaluwarsa.
+3. Setiap NIM maksimal punya tiga pesanan pending.
+4. Satu tiket mendapat satu QR, Tiket Terusan mendapat dua QR untuk dua sesi, dan futsal mendapat satu QR per pemain.
+5. QR terikat sesi seminar, malam_puncak, atau futsal, dibuat acak, dan hanya bisa dipindai satu kali secara atomik.
+6. Admin yang mengubah status tercatat di pesanan_status_log.
+7. Futsal selalu dipesan terpisah dari tiket lain. Satu pesanan futsal sama dengan satu tim berisi lima anggota.
 
-| Peran | Tanggung jawab |
-|---|---|
-| Customer | Menjelajahi event, memesan tiket, membayar, melihat tiket, dan mengelola profil |
-| Organizer Owner | Mengelola organisasi, anggota, event, tiket, transaksi, dan laporan |
-| Organizer Admin | Mengelola operasional organisasi sesuai izin |
-| Organizer Staff | Mengakses tugas operasional yang diberikan |
-| Check-in Staff | Memindai QR dan memvalidasi tiket pada event yang ditugaskan |
-| Super Admin | Mengelola pengguna, organizer, event, pembayaran, refund, payout, dan konfigurasi platform |
+## Teknologi
 
-Gunakan Role-Based Access Control (RBAC). Semua akses data organizer harus dibatasi berdasarkan keanggotaan dan izin pengguna pada organizer tersebut.
+Frontend memakai React 19, TypeScript, Vite, Tailwind CSS v4, React Router, TanStack Query, qrcode, dan jsqr.
 
-## 3. Fitur Utama
+Backend memakai Node.js, Express 5, TypeScript, Knex, MySQL 8.4, Zod, Argon2, JWT cookie, multer, express-rate-limit, dan pino.
 
-### Website Customer
-- Homepage dan event pilihan.
-- Pencarian, kategori, filter, dan pengurutan event.
-- Halaman detail event, jadwal, lokasi, organizer, dan tipe tiket.
-- Registrasi, login, dan pemulihan akun.
-- Checkout dan pembayaran.
-- Riwayat pesanan dan status pembayaran.
-- Dompet/daftar tiket elektronik.
-- QR code tiket dan detail peserta.
-- Profil, notifikasi, bantuan, serta halaman legal.
+Infrastruktur lokal memakai Docker Compose dengan MySQL di port 3307 dan Redis di port 6379. Database bernama db_exporia dengan user aplikasi non-root bernama exporia.
 
-### Dashboard Organizer
-- Ringkasan performa event dan penjualan.
-- Membuat, mengubah, menerbitkan, menjadwalkan, dan mengarsipkan event.
-- Mengelola tipe tiket, harga, kuota, periode penjualan, dan batas pembelian.
-- Formulir pendaftaran khusus.
-- Mengelola pesanan dan peserta.
-- Kupon dan diskon.
-- Anggota tim dan petugas check-in.
-- Statistik penjualan, kehadiran, dan laporan.
-- Informasi saldo, komisi, refund, dan pencairan dana sesuai dukungan payment provider.
+## Menjalankan di laptop tim
 
-### Dashboard Check-in Staff
-- Daftar event yang ditugaskan.
-- Pemindai QR melalui kamera perangkat.
-- Pencarian tiket manual sebagai alternatif.
-- Validasi status tiket.
-- Riwayat check-in.
-- Penanganan tiket sudah digunakan, dibatalkan, atau tidak valid.
+Prasyarat yang dibutuhkan adalah Node.js 20 atau lebih baru, npm, Docker, dan Git.
 
-### Dashboard Super Admin
-- Pengelolaan pengguna dan role.
-- Verifikasi organizer.
-- Moderasi event dan kategori.
-- Monitoring order, pembayaran, webhook, dan refund.
-- Pengelolaan komisi dan payout.
-- Pengelolaan tiket bantuan.
-- Audit log dan pengaturan platform.
+Ikuti langkah berikut untuk pertama kali.
 
-## 4. Teknologi
-
-| Bagian | Teknologi |
-|---|---|
-| Frontend | React, Vite, TypeScript |
-| Styling | Tailwind CSS |
-| Backend | Node.js, Express, TypeScript |
-| Database | MySQL 8 |
-| Queue dan cache | Redis + BullMQ |
-| Penyimpanan file | Object storage yang kompatibel S3 |
-| Pembayaran | Payment gateway dengan adapter/provider abstraction |
-| QR ticket | Library QR generation dan QR scanner |
-| Email | Email provider melalui adapter |
-| API | REST API dengan prefix `/api/v1` |
-
-### Keputusan teknis yang wajib ditetapkan sebelum implementasi database
-
-Pilih satu ORM/query builder dan migration tool, dokumentasikan alasannya, lalu gunakan konsisten. Kandidat yang dapat dievaluasi: Prisma, Drizzle, atau Knex. Jangan mencampur beberapa ORM tanpa alasan arsitektural.
-
-## 5. Prinsip Desain
-
-Karakter visual HIMATIX:
-- Playful, colorful, energik, dan modern.
-- Tetap mudah dibaca dan nyaman digunakan.
-- Memiliki hierarki visual yang jelas.
-- Responsif untuk mobile, tablet, dan desktop.
-- Menggunakan komponen UI konsisten.
-- Memiliki loading, empty, success, dan error state yang dirancang dengan baik.
-- Mengutamakan aksesibilitas, kontras, dan navigasi yang jelas.
-
-Hindari tampilan dashboard generik yang hanya berisi kartu statistik. Setiap halaman harus dirancang sesuai kebutuhan dan alur kerja penggunanya.
-
-## 6. Arsitektur Repository
-
-Struktur awal yang disarankan:
-
-```text
-himatix/
-├── frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   ├── features/
-│   │   ├── hooks/
-│   │   ├── layouts/
-│   │   ├── lib/
-│   │   ├── pages/
-│   │   ├── routes/
-│   │   ├── services/
-│   │   ├── stores/
-│   │   ├── types/
-│   │   └── main.tsx
-│   ├── public/
-│   ├── .env.example
-│   └── package.json
-├── backend/
-│   ├── src/
-│   │   ├── config/
-│   │   ├── database/
-│   │   ├── middleware/
-│   │   ├── modules/
-│   │   ├── queues/
-│   │   ├── services/
-│   │   ├── utils/
-│   │   ├── app.ts
-│   │   └── server.ts
-│   ├── tests/
-│   ├── .env.example
-│   └── package.json
-├── database/
-│   ├── migrations/
-│   └── seeds/
-├── docs/
-│   ├── PRD.md
-│   ├── ERD.md
-│   ├── API.md
-│   ├── SECURITY.md
-│   ├── DEVELOPMENT.md
-│   └── PROGRESS.md
-├── infrastructure/
-├── docker-compose.yml
-├── .gitignore
-├── AGENT.md
-└── README.md
-```
-
-Struktur ini adalah pedoman awal. Agent boleh mengusulkan perubahan berdasarkan kebutuhan nyata, tetapi harus menjelaskan alasannya dan memperbarui dokumentasi.
-
-## 7. Modul Data Inti
-
-Rancang skema database yang ternormalisasi dan memiliki foreign key, unique constraint, index, serta timestamp yang sesuai.
-
-Entitas awal:
-- `users`, `roles`, `permissions`, `role_permissions`, `user_roles`
-- `organizers`, `organizer_members`
-- `event_categories`, `events`, `speakers`, `schedules`
-- `ticket_types`, `ticket_reservations`, `reservation_items`
-- `registration_fields`, `attendee_answers`
-- `orders`, `order_items`, `payments`, `payment_webhook_events`
-- `refunds`, `tickets`, `event_staff`, `check_ins`
-- `coupons`, `coupon_redemptions`
-- `organizer_bank_accounts`, `payouts`, `ledger_entries`
-- `notifications`, `audit_logs`, `support_tickets`
-
-Nama tabel dan relasi final harus ditentukan dalam `docs/ERD.md` sebelum migration utama dibuat.
-
-## 8. Persyaratan Bisnis Kritis
-
-### Reservasi dan stok tiket
-- Gunakan reservasi sementara dengan waktu kedaluwarsa.
-- Cegah overselling menggunakan transaksi database, row locking, atau strategi atomic update yang terbukti aman untuk konkurensi.
-- Stok harus dilepas kembali ketika reservasi kedaluwarsa atau pembayaran gagal.
-- Jangan hanya mengandalkan validasi stok di frontend.
-
-### Pembayaran
-- Integrasikan payment gateway melalui adapter agar provider dapat diganti tanpa menulis ulang alur order.
-- Gunakan sandbox selama pengembangan.
-- Verifikasi signature webhook.
-- Terapkan idempotency untuk mencegah pemrosesan event pembayaran berulang.
-- Jangan menerbitkan tiket hanya berdasarkan redirect atau klaim sukses dari frontend.
-- Status pembayaran harus berasal dari callback/webhook terverifikasi atau pemeriksaan server-to-server yang didukung provider.
-- Simpan payload webhook yang diperlukan secara aman untuk audit, dengan menyaring data sensitif.
-
-### Tiket dan check-in
-- Setiap tiket memiliki token acak yang sulit ditebak dan unik.
-- Jangan menggunakan ID database berurutan sebagai satu-satunya rahasia QR.
-- Terapkan validasi server-side.
-- Check-in harus atomic agar satu tiket tidak dapat digunakan dua kali.
-- Simpan petugas, waktu, event, dan hasil validasi dalam riwayat check-in.
-
-### Keuangan
-- Gunakan ledger transaksi yang append-only untuk pencatatan finansial.
-- Pisahkan nilai bruto, biaya payment gateway, komisi platform, refund, kewajiban organizer, dan payout.
-- Jangan mengubah atau menghapus catatan ledger yang sudah final; gunakan entri koreksi.
-- Dukungan split settlement atau payout otomatis harus mengikuti kemampuan dan ketentuan provider serta hasil kajian legal/operasional. Jangan mengasumsikan fitur tersebut tersedia.
-
-## 9. Menjalankan Proyek
-
-### Prasyarat
-- Node.js versi LTS yang didukung proyek.
-- npm.
-- MySQL 8.
-- Redis.
-- Git.
-- Docker Desktop (opsional, jika memakai Docker Compose).
-
-### Instalasi
+1. Clone branch feat/exporia lalu masuk ke foldernya.
 
 ```bash
-git clone <URL_REPOSITORY>
+git clone -b feat/exporia https://github.com/Minn865/HIMATIX-main.git himatix
 cd himatix
 ```
 
-Instalasi frontend dan backend dilakukan sesuai `package.json` masing-masing:
+2. Install semua dependency.
 
 ```bash
-cd frontend
 npm install
 ```
 
+3. Salin konfigurasi environment backend lalu isi JWT_ACCESS_SECRET dengan teks acak minimal 32 karakter.
+
 ```bash
-cd ../backend
-npm install
+cp backend/.env.example backend/.env
 ```
 
-Buat file environment dari contoh:
+4. Salin konfigurasi environment frontend.
 
 ```bash
-# Windows PowerShell
-Copy-Item frontend/.env.example frontend/.env
-Copy-Item backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
 ```
 
-Isi konfigurasi lokal sesuai layanan yang benar-benar digunakan. Jangan commit file `.env`.
+Isi frontend/.env tetap seperti contoh, yaitu VITE_API_BASE_URL=http://localhost:5000/api/v1.
 
-Jalankan migration dan seed hanya setelah script serta tool database telah dibuat dan ditinjau:
+5. Nyalakan MySQL dan Redis lewat Docker Compose, lalu tunggu sampai keduanya healthy.
 
 ```bash
-# Jalankan dari folder backend setelah script tersedia
+docker compose up -d
+docker compose ps
+```
+
+6. Jalankan migration dan seed data Exporia.
+
+```bash
+npm run setup
+```
+
+Perintah npm run setup menjalankan migration lalu seed. Seed boleh diulang karena memakai upsert dan tidak menghapus pesanan.
+
+7. Jalankan backend dan frontend.
+
+```bash
+npm run dev
+```
+
+Buka http://localhost:5173 di browser.
+
+## Akun demo
+
+1. Admin dengan email admin@himatix.dev dan password Password123!
+2. Petugas scan dengan email petugas@himatix.dev dan password Password123!
+
+Login admin ada di http://localhost:5173/admin/login. Petugas hanya bisa membuka halaman scan.
+
+Gambar QRIS belum terisi pada seed. Sebelum mencoba pembayaran, buka Dashboard lalu menu Tiket dan Acara, lalu unggah gambar QRIS asli. Ganti juga nomor WhatsApp admin contoh 6281234567890 dengan nomor asli.
+
+## Alur uji cepat untuk tim
+
+1. Buka halaman utama, pilih pesan tiket, isi data pembeli, dan jawab CAPTCHA.
+2. Di halaman pembayaran, salin kode pesanan lalu unggah bukti bayar berupa gambar JPG atau PNG.
+3. Masuk dashboard admin, buka menu Pesanan, buka pesanan tadi, lalu ubah status menjadi paid.
+4. Buka halaman Tiket Saya, masukkan kode pesanan dan NIM, lalu pastikan QR tiket muncul.
+5. Masuk menu Scan, pilih sesi yang sesuai, lalu scan QR. Scan ulang dengan QR yang sama harus ditolak.
+6. Coba menu Futsal untuk ganti pemain, menu Offline untuk melihat daftar kode pesanan paid, dan tombol tutup pendaftaran futsal.
+7. Untuk mengulang data dari awal, jalankan npm run db:reset.
+
+## Perintah penting
+
+```bash
+npm run dev
+npm run setup
+npm run build
+npm run typecheck
+npm run lint
+npm run test
 npm run db:migrate
 npm run db:seed
+npm run db:reset
 ```
 
-Jalankan aplikasi menggunakan script yang didefinisikan dalam `package.json`:
+Keterangan singkat. npm run dev menjalankan backend dan frontend. npm run setup menjalankan migration lalu seed. npm run build membangun backend dan frontend untuk production. npm run typecheck memeriksa tipe seluruh workspace. npm run lint menjalankan ESLint. npm run test menjalankan test backend dengan Vitest dan database test. npm run db:migrate menjalankan migration. npm run db:seed mengisi seed development. npm run db:reset menghapus lalu membangun ulang database development beserta seed.
 
-```bash
-# Terminal frontend
-npm run dev
+Test backend membutuhkan MySQL di port 3307 dan memakai database terpisah bernama db_exporia_test. Detailnya ada di docs/DEVELOPMENT.md.
 
-# Terminal backend
-npm run dev
-```
+## Struktur proyek
 
-> Perintah migration, seed, test, dan development di atas merupakan target script yang harus disediakan oleh implementasi. Jangan menganggapnya sudah tersedia sebelum memeriksa `package.json`.
+1. backend/src berisi kode API dengan folder config, database, middleware, modules, dan utils.
+2. backend/storage/bukti dan backend/storage/qris berisi file privat yang tidak dilacak Git.
+3. database/migrations berisi sebelas migration tabel Exporia.
+4. docs berisi dokumentasi API, ERD, keamanan, development, progress, dan PRD.
+5. frontend/src berisi halaman publik dan dashboard admin.
 
-## 10. Environment Variables
+## Dokumentasi lain
 
-Buat `.env.example` tanpa secret sungguhan. Contoh nama konfigurasi:
+1. docs/API.md berisi daftar endpoint.
+2. docs/ERD.md berisi relasi tabel.
+3. docs/SECURITY.md berisi keputusan keamanan.
+4. docs/DEVELOPMENT.md berisi setup, testing, dan troubleshooting.
+5. docs/PROGRESS.md berisi status implementasi.
+6. docs/PRD.md berisi ringkasan kebutuhan produk Exporia.
 
-### Backend
+## Checklist sebelum publik
 
-```env
-NODE_ENV=development
-PORT=5000
-APP_URL=http://localhost:5173
-API_URL=http://localhost:5000
+### Wajib
 
-DATABASE_URL=
-REDIS_URL=
+1. Unggah gambar QRIS asli lewat dashboard.
+2. Ganti nomor WhatsApp admin contoh dengan nomor asli.
+3. Pastikan data acara, harga, kuota, dan jadwal sudah final.
+4. Ganti password akun admin dan petugas demo, lalu hapus akun yang tidak dipakai.
+5. Deploy frontend dan backend ke domain dengan HTTPS.
+6. Isi environment production dengan CORS_ORIGINS, APP_URL, dan JWT_ACCESS_SECRET baru.
+7. Pastikan folder backend/storage disimpan di volume persisten.
+8. Siapkan backup rutin database db_exporia.
+9. Siapkan panitia yang standby memverifikasi bukti bayar dan mengubah status menjadi paid.
 
-JWT_ACCESS_SECRET=
-JWT_REFRESH_SECRET=
+### Disarankan
 
-STORAGE_ENDPOINT=
-STORAGE_REGION=
-STORAGE_BUCKET=
-STORAGE_ACCESS_KEY=
-STORAGE_SECRET_KEY=
-
-PAYMENT_PROVIDER=
-PAYMENT_API_KEY=
-PAYMENT_WEBHOOK_SECRET=
-
-EMAIL_PROVIDER=
-EMAIL_API_KEY=
-EMAIL_FROM=
-```
-
-### Frontend
-
-```env
-VITE_API_BASE_URL=http://localhost:5000/api/v1
-```
-
-Sesuaikan nama variabel dengan implementasi final. Secret hanya disimpan di environment backend/secret manager, tidak pernah di bundle frontend.
-
-## 11. API Convention
-
-- Prefix: `/api/v1`
-- Format respons konsisten.
-- Validasi request dilakukan di backend.
-- Gunakan HTTP status code yang tepat.
-- Terapkan pagination, filter, dan sorting untuk daftar data.
-- Dokumentasikan request, response, error, dan permission pada `docs/API.md`.
-- Endpoint webhook harus memiliki verifikasi signature dan idempotency.
-
-Kelompok endpoint awal:
-- `/auth`
-- `/users`
-- `/events`
-- `/organizers`
-- `/reservations`
-- `/orders`
-- `/payments`
-- `/webhooks`
-- `/tickets`
-- `/check-ins`
-- `/coupons`
-- `/reports`
-- `/payouts`
-- `/admin`
-
-## 12. Testing dan Quality Gate
-
-Minimal siapkan:
-- Unit test untuk business logic.
-- Integration test untuk API dan database.
-- Test otorisasi dan isolasi data antar-organizer.
-- Test reservasi bersamaan untuk memastikan tidak overselling.
-- Test webhook duplikat, tidak valid, dan terlambat.
-- Test penerbitan tiket setelah pembayaran terverifikasi.
-- Test check-in ganda.
-- Test refund dan ledger.
-- End-to-end test untuk alur customer dan organizer.
-- Lint, typecheck, dan build.
-
-Jangan menandai fase selesai jika test penting gagal atau alur utama belum dapat dijalankan.
-
-## 13. Roadmap Pengembangan
-
-| Fase | Fokus | Hasil yang diharapkan |
-|---|---|---|
-| 0 | Audit kebutuhan dan arsitektur | PRD, ERD, API plan, keputusan stack |
-| 1 | Fondasi proyek, database, auth, RBAC | Aplikasi dapat dijalankan dan akses terproteksi |
-| 2 | Organizer dan event management | Organizer dapat mengelola event |
-| 3 | Tiket, reservasi, order, checkout | Stok dan pesanan berjalan aman |
-| 4 | Payment gateway dan webhook | Pembayaran sandbox terverifikasi |
-| 5 | E-ticket, QR, email, customer area | Tiket diterbitkan dan dapat diakses |
-| 6 | Organizer operations dan analytics | Peserta, transaksi, kupon, laporan |
-| 7 | QR scanner dan check-in | Validasi tiket berjalan |
-| 8 | Refund, ledger, payout | Alur keuangan terdokumentasi |
-| 9 | Super Admin | Operasional platform terkelola |
-| 10 | Hardening dan deployment | Security review, monitoring, backup, deployment |
-
-Fase dapat dipecah menjadi task lebih kecil. Jangan melewati dependency penting demi mengejar tampilan.
-
-## 14. Dokumentasi Wajib
-
-Dokumen yang harus selalu diperbarui:
-- `docs/PRD.md` — kebutuhan produk dan acceptance criteria.
-- `docs/ERD.md` — tabel, relasi, constraint, dan indeks.
-- `docs/API.md` — kontrak API.
-- `docs/SECURITY.md` — autentikasi, otorisasi, threat model, secret, dan perlindungan data.
-- `docs/DEVELOPMENT.md` — setup lokal, command, dan workflow.
-- `docs/PROGRESS.md` — status fase, task, test, keputusan, dan blocker.
-
-## 15. Aturan Kontribusi
-
-1. Baca `AGENT.md` sebelum melakukan perubahan.
-2. Jangan menghapus fitur atau file yang sudah ada tanpa alasan dan persetujuan.
-3. Jangan membuat tombol, form, atau menu palsu.
-4. Jangan menaruh secret di source code atau repository.
-5. Jangan memakai data dummy sebagai pengganti integrasi yang diklaim selesai.
-6. Perubahan schema harus disertai migration dan dokumentasi.
-7. Setiap endpoint harus memiliki validasi dan authorization yang sesuai.
-8. Jalankan lint, typecheck, test, dan build yang tersedia sebelum menyatakan selesai.
-9. Laporkan file yang diubah, hasil test, cara mencoba, dan pekerjaan yang belum selesai.
-10. Kerjakan bertahap dan pastikan aplikasi tetap dapat dijalankan setelah setiap fase.
-
----
-
-**HIMATIX — Discover Events. Get Your Ticket. Be There.**
+1. Tambahkan OG image dan meta berbagi link supaya preview WhatsApp menarik.
+2. Tambahkan robots.txt dan sitemap.
+3. Uji halaman di HP beneran, terutama halaman pembayaran, Tiket Saya, dan scan lewat HTTPS.
+4. Tambahkan informasi kontak panitia, kebijakan refund, dan penjelasan data pribadi yang disimpan.
+5. Lakukan uji beban ringan sebelum penjualan dibuka.

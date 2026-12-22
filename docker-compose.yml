@@ -5,9 +5,9 @@ services:
     restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-himatix_local_root}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-himatix_dev}
-      MYSQL_USER: ${MYSQL_USER:-himatix}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-himatix_local_password}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-db_exporia}
+      MYSQL_USER: ${MYSQL_USER:-exporia}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-exporia_local_password}
       TZ: Asia/Jakarta
     command:
       - --character-set-server=utf8mb4
@@ -16,7 +16,7 @@ services:
     ports:
       - "3307:3306"
     volumes:
-      - himatix_mysql_data:/var/lib/mysql
+      - exporia_mysql_data:/var/lib/mysql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${MYSQL_ROOT_PASSWORD:-himatix_local_root}"]
       interval: 10s
@@ -31,7 +31,7 @@ services:
     ports:
       - "6379:6379"
     volumes:
-      - himatix_redis_data:/data
+      - exporia_redis_data:/data
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -39,5 +39,5 @@ services:
       retries: 10
 
 volumes:
-  himatix_mysql_data:
-  himatix_redis_data:
+  exporia_mysql_data:
+  exporia_redis_data:

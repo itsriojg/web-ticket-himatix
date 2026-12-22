@@ -1,42 +1,11 @@
-# Dependencies
 node_modules/
-.pnpm-store/
-
-# Build output
 dist/
-build/
-*.tsbuildinfo
-
-# Environment
 .env
-.env.*
-!.env.example
-
-# Logs
-logs/
+.env.local
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# Test / coverage
-coverage/
-.vitest/
-
-# Editor / OS
-.vscode/*
-!.vscode/extensions.json
-.idea/
 .DS_Store
-Thumbs.db
-*.swp
-
-# Local uploads / storage
-storage/
-uploads/
-tmp/
-temp/
-
-# Misc
-.eslintcache
+coverage/
+backend/storage/bukti/*
+backend/storage/qris/*
+!backend/storage/bukti/.gitkeep
+!backend/storage/qris/.gitkeep

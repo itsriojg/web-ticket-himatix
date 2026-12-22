@@ -13,7 +13,7 @@ const veilClass = {
 } as const;
 
 /**
- * Background Exporia Vol. 2 — gambar tetap diam (fixed) di belakang seluruh halaman,
+ * Background Exporia Vol. 2 dengan gambar tetap diam (fixed) di belakang seluruh halaman,
  * dengan sedikit blur + veil putih supaya teks baked-in pada gambar tidak mengganggu konten.
  */
 export function SiteBackground({ veil = 'medium', className }: SiteBackgroundProps) {

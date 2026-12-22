@@ -1,23 +1,65 @@
-import { UnauthorizedError } from '../utils/errors';
-import { verifyAccessToken } from '../utils/tokens';
-import { loadAuthContext } from '../modules/auth/auth.repository';
+import type { NextFunction, Request, RequestHandler, Response } from 'express';
+import { db } from '../database/knex';
 import { asyncHandler } from '../utils/asyncHandler';
+import { ForbiddenError, UnauthorizedError } from '../utils/errors';
+import { verifyAdminToken } from '../utils/tokens';
+import type { AdminRole } from '../types/auth';
 
-export const authenticate = asyncHandler(async (req, _res, next) => {
+export const ADMIN_SESSION_COOKIE = 'exporia_admin_session';
+
+function extractToken(req: Request): string | null {
+  const cookieToken = req.cookies?.[ADMIN_SESSION_COOKIE] as string | undefined;
+  if (cookieToken) {
+    return cookieToken;
+  }
   const header = req.get('authorization') ?? '';
   const [scheme, token] = header.split(' ');
+  if (scheme === 'Bearer' && token) {
+    return token;
+  }
+  return null;
+}
 
-  if (scheme !== 'Bearer' || !token) {
-    throw new UnauthorizedError('Token akses tidak ditemukan. Silakan masuk kembali.');
+export const authenticateAdmin = asyncHandler(async (req, _res, next) => {
+  const token = extractToken(req);
+  if (!token) {
+    throw new UnauthorizedError('Sesi admin tidak ditemukan. Silakan masuk.');
   }
 
-  const payload = verifyAccessToken(token);
-  const context = await loadAuthContext(payload.sub);
+  const payload = verifyAdminToken(token);
+  const row = await db('admin')
+    .where({ id: payload.sub })
+    .first<{
+      id: string;
+      nama: string;
+      email: string;
+      role: AdminRole;
+      aktif: number | boolean;
+    }>();
 
-  if (!context || context.user.status !== 'active') {
-    throw new UnauthorizedError('Akun tidak dapat digunakan.');
+  if (!row || !row.aktif) {
+    throw new UnauthorizedError('Akun admin tidak ditemukan atau sudah dinonaktifkan.');
   }
 
-  req.auth = context;
+  req.admin = {
+    id: row.id,
+    nama: row.nama,
+    email: row.email,
+    role: row.role === 'petugas' ? 'petugas' : 'admin',
+  };
   next();
 });
+
+export function authorizeAdmin(...roles: AdminRole[]): RequestHandler {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.admin) {
+      next(new UnauthorizedError('Sesi admin tidak ditemukan. Silakan masuk.'));
+      return;
+    }
+    if (roles.length > 0 && !roles.includes(req.admin.role)) {
+      next(new ForbiddenError('Anda tidak memiliki akses untuk tindakan ini.'));
+      return;
+    }
+    next();
+  };
+}

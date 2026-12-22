@@ -10,20 +10,15 @@ const envSchema = z.object({
 
   DATABASE_URL: z.string().trim().optional(),
   DB_HOST: z.string().default('127.0.0.1'),
-  DB_PORT: z.coerce.number().int().positive().default(3306),
-  DB_USER: z.string().default('root'),
+  DB_PORT: z.coerce.number().int().positive().default(3307),
+  DB_USER: z.string().default('exporia'),
   DB_PASSWORD: z.string().default(''),
-  DB_NAME: z.string().default('himatix_dev'),
+  DB_NAME: z.string().default('db_exporia'),
 
   REDIS_URL: z.string().optional(),
 
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET minimal 32 karakter'),
-  ACCESS_TOKEN_TTL: z.string().default('15m'),
-  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
-
-  PAYMENT_PROVIDER: z.string().optional(),
-  EMAIL_PROVIDER: z.string().optional(),
-  STORAGE_ENDPOINT: z.string().optional(),
+  ADMIN_TOKEN_TTL: z.string().default('12h'),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -47,7 +42,7 @@ export const env = {
   corsOrigins: raw.CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
-  refreshTokenTtlMs: raw.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000,
+  adminCookieMaxAgeMs: 12 * 60 * 60 * 1000,
 };
 
 export type Env = typeof env;

@@ -1,255 +1,400 @@
-import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { useAcara } from '@/hooks/useAcara';
 import { Container } from '@/components/ui/Container';
-import { LinkButton } from '@/components/ui/LinkButton';
+import { Card, EmptyState, SectionHeading, Skeleton } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Alert } from '@/components/ui/Alert';
-import { Button } from '@/components/ui/Button';
-import { EmptyState, SectionHeading, Skeleton } from '@/components/ui/Card';
-import { EventCard, EventCardSkeleton } from '@/components/EventCard';
-import { HeroIllustration } from '@/components/HeroIllustration';
-import { BannerCarousel } from '@/components/BannerCarousel';
-import { CategoryIcon, Icon } from '@/components/Icon';
-import { fetchCategories, fetchEvents } from '@/services/events.api';
-import { getCategoryVisual } from '@/lib/eventVisuals';
-import { getErrorMessage } from '@/lib/errors';
+import { buttonClasses } from '@/components/ui/Button';
+import { Icon } from '@/components/Icon';
+import { formatDate, formatRupiah } from '@/lib/format';
+import type { JenisTiket } from '@/types/exporia';
 
-export function HomePage() {
-  const featuredQuery = useQuery({
-    queryKey: ['events', 'featured'],
-    queryFn: () => fetchEvents({ featured: true, perPage: 4 }),
-  });
+const steps = [
+  {
+    icon: 'ticket' as const,
+    title: 'Pilih Tiket',
+    description: 'Pilih jenis tiket yang diinginkan, isi data diri, dan jawab CAPTCHA.',
+  },
+  {
+    icon: 'qr' as const,
+    title: 'Bayar via QRIS',
+    description: 'Transfer sejumlah nominal + kode unik lewat QRIS statis yang tersedia.',
+  },
+  {
+    icon: 'upload' as const,
+    title: 'Upload Bukti',
+    description: 'Unggah bukti bayar JPG/PNG. Pesanan dengan bukti tidak akan kedaluwarsa.',
+  },
+  {
+    icon: 'sparkles' as const,
+    title: 'Tiket QR Terbit',
+    description: 'Setelah admin verifikasi, tiket QR muncul di halaman Tiket Saya.',
+  },
+];
 
-  const categoriesQuery = useQuery({
-    queryKey: ['event-categories'],
-    queryFn: fetchCategories,
-    staleTime: 10 * 60 * 1000,
-  });
+const faqs = [
+  {
+    question: 'Apakah harus punya akun untuk membeli tiket?',
+    answer:
+      'Tidak perlu. Cukup isi nama, NIM, dan prodi. Kamu akan mendapat kode pesanan dan link unik untuk membuka Tiket Saya.',
+  },
+  {
+    question: 'Bagaimana cara membayar?',
+    answer:
+      'Scan QRIS yang tampil di halaman pembayaran, lalu bayar sesuai total nominal yang sudah termasuk kode unik 100 sampai 999. Setelah itu unggah bukti bayar.',
+  },
+  {
+    question: 'Berapa lama batas waktu pembayaran?',
+    answer:
+      'Pesanan tanpa bukti bayar otomatis kedaluwarsa setelah 24 jam. Jika sudah upload bukti, pesanan tidak kedaluwarsa dan menunggu verifikasi admin.',
+  },
+  {
+    question: 'Apa yang didapat tiket Terusan?',
+    answer:
+      'Tiket Terusan mencakup Seminar Nasional (23 Januari) dan Malam Puncak (24 Januari). Kamu mendapat dua QR, satu QR untuk masing-masing sesi.',
+  },
+  {
+    question: 'Bagaimana pendaftaran Lomba Futsal?',
+    answer:
+      'Satu pesanan untuk satu tim berisi 5 pemain. Kuota maksimal 8 tim. Setiap pemain mendapat satu QR untuk absensi. Penggantian pemain dapat dilakukan melalui admin.',
+  },
+];
+
+function TicketCard({
+  ticket,
+  canBuy,
+}: {
+  ticket: JenisTiket;
+  canBuy: boolean;
+}) {
+  const isFutsal = ticket.kode === 'futsal';
+  const accent = isFutsal
+    ? 'from-brand to-[#4CA9FF]'
+    : ticket.kode === 'terusan'
+      ? 'from-coral to-sunny'
+      : ticket.kode === 'seminar'
+        ? 'from-[#1d73c4] to-sky'
+        : 'from-[#5a3dd8] to-bubblegum';
+  const available = canBuy && ticket.aktif;
 
   return (
-    <>
-      <section className="pt-4 sm:pt-6">
-        <Container>
-          <BannerCarousel />
-        </Container>
-      </section>
-
-      <section className="relative overflow-hidden">
-        <div
-          className="pointer-events-none absolute -left-32 top-10 h-80 w-80 rounded-full bg-brand/10 blur-3xl"
-          aria-hidden="true"
-        />
-        <div
-          className="pointer-events-none absolute -right-24 bottom-0 h-72 w-72 rounded-full bg-coral/10 blur-3xl"
-          aria-hidden="true"
-        />
-        <Container className="relative grid items-center gap-12 py-12 lg:grid-cols-[1.05fr_1fr] lg:gap-8 lg:py-20">
+    <Card className="flex h-full flex-col overflow-hidden">
+      <div className={`h-2 bg-gradient-to-r ${accent}`} />
+      <div className="flex flex-1 flex-col p-6">
+        <div className="flex items-start justify-between gap-3">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-brand/15 bg-white px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-brand">
-              <Icon name="sparkles" className="h-3.5 w-3.5" />
-              Discover Events. Get Your Ticket.
-            </span>
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand">
+              {isFutsal ? 'Pendaftaran Tim' : 'Tiket Masuk'}
+            </p>
+            <h3 className="mt-1.5 font-display text-xl font-extrabold text-ink">{ticket.nama}</h3>
+          </div>
+          {!ticket.aktif ? <Badge variant="coral">Nonaktif</Badge> : null}
+        </div>
 
-            <h1 className="mt-5 font-display text-[2.6rem] font-extrabold leading-[1.05] tracking-tight text-ink sm:text-6xl">
-              Find Your Next{' '}
-              <span className="relative inline-block">
-                <span className="relative z-10 bg-gradient-to-r from-coral via-brand to-sky bg-clip-text text-transparent">
-                  Happy
-                </span>
-                <svg
-                  viewBox="0 0 200 20"
-                  className="absolute -bottom-1 left-0 h-3 w-full text-sunny"
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M3 14c40-9 90-11 194-6"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="6"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </span>{' '}
-              Moment!
+        <p className="mt-3 flex-1 text-sm leading-relaxed text-ink-soft">{ticket.deskripsi}</p>
+
+        {ticket.paketIsi.length > 0 ? (
+          <div className="mt-4 space-y-1.5">
+            {ticket.paketIsi.map((item) => (
+              <p key={item.sesi} className="flex items-center gap-2 text-sm font-medium text-ink">
+                <Icon name="check" className="h-4 w-4 text-brand" />
+                {item.namaSesi}
+              </p>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="mt-5 flex items-end justify-between gap-3 border-t border-ink/5 pt-4">
+          <div>
+            <p className="text-xs font-medium text-ink-soft">
+              {isFutsal ? 'Per tim (5 pemain)' : 'Harga'}
+            </p>
+            <p className="font-display text-2xl font-extrabold text-ink">
+              {formatRupiah(ticket.harga)}
+            </p>
+          </div>
+          <Link
+            to={isFutsal ? '/pesan-futsal' : `/pesan?tiket=${ticket.kode}`}
+            className={buttonClasses(
+              available ? 'primary' : 'outline',
+              'md',
+              !available ? 'pointer-events-none opacity-50' : '',
+            )}
+            aria-disabled={!available}
+          >
+            {available ? 'Pilih Tiket' : 'Tidak Tersedia'}
+            <Icon name="arrow-right" className="h-4 w-4" />
+          </Link>
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+export function HomePage() {
+  const { data: acara, isLoading, isError } = useAcara();
+
+  if (isLoading) {
+    return (
+      <Container className="py-16">
+        <Skeleton className="h-12 w-2/3" />
+        <Skeleton className="mt-4 h-5 w-1/2" />
+        <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((item) => (
+            <Skeleton key={item} className="h-72" />
+          ))}
+        </div>
+      </Container>
+    );
+  }
+
+  if (isError || !acara) {
+    return (
+      <Container className="py-20">
+        <EmptyState
+          icon="alert"
+          title="Gagal memuat data acara"
+          description="Pastikan server backend berjalan, lalu muat ulang halaman ini."
+        />
+      </Container>
+    );
+  }
+
+  const canBuy = acara.penjualanStatus === 'aktif';
+  const ticketTypes = [...acara.jenisTiket].sort((a, b) => a.urutan - b.urutan);
+
+  return (
+    <div>
+      <section className="relative overflow-hidden">
+        <Container className="grid gap-10 py-14 lg:grid-cols-[1.15fr_0.85fr] lg:items-center lg:py-20">
+          <div>
+            <Badge variant="brand" icon="sparkles">
+              HIMATIF Universitas Tangerang Raya
+            </Badge>
+            <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.08] text-ink sm:text-5xl lg:text-6xl">
+              {acara.nama}
             </h1>
-
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-soft">
-              Dari konser seru sampai workshop inspiratif, temukan event yang bikin hari-harimu
-              lebih berkesan dengan HIMATIX.
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-ink-soft sm:text-lg">
+              Seminar Nasional, Lomba Futsal, dan Malam Puncak dalam satu rangkaian kegiatan.
+              Beli tiket tanpa akun, bayar via QRIS, lalu terima tiket QR di halaman Tiket Saya.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
-              <LinkButton to="/events" size="lg">
-                Jelajahi Event <Icon name="arrow-right" className="h-4 w-4" />
-              </LinkButton>
-              <LinkButton to="/untuk-organizer" variant="outline" size="lg">
-                Untuk Organizer
-              </LinkButton>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <a href="#tiket" className={buttonClasses('primary', 'lg')}>
+                Beli Tiket Sekarang
+                <Icon name="arrow-right" className="h-5 w-5" />
+              </a>
+              <Link to="/tiket-saya" className={buttonClasses('outline', 'lg')}>
+                <Icon name="qr" className="h-5 w-5" />
+                Tiket Saya
+              </Link>
             </div>
 
-            <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-semibold text-ink-soft">
-              <span className="inline-flex items-center gap-2">
-                <Icon name="music" className="h-4 w-4 text-brand" /> Konser &amp; musik
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Icon name="mic" className="h-4 w-4 text-sky" /> Seminar
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <Icon name="sparkles" className="h-4 w-4 text-mint" /> Festival
-              </span>
+            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              <div className="flex items-start gap-3 rounded-2xl border border-ink/5 bg-white/80 p-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand">
+                  <Icon name="calendar" className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-ink-soft">Tanggal</p>
+                  <p className="text-sm font-bold text-ink">
+                    23 sampai 24 Januari 2027
+                  </p>
+                  <p className="text-xs text-ink-soft">
+                    {formatDate(acara.tanggalMulai)} sampai {formatDate(acara.tanggalSelesai)}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3 rounded-2xl border border-ink/5 bg-white/80 p-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sunny-soft text-[#a87a00]">
+                  <Icon name="map-pin" className="h-5 w-5" />
+                </span>
+                <div>
+                  <p className="text-xs font-semibold text-ink-soft">Lokasi</p>
+                  <p className="text-sm font-bold text-ink">{acara.lokasi}</p>
+                  <p className="text-xs text-ink-soft">Futsal di Futsal King 2, Tigaraksa</p>
+                </div>
+              </div>
             </div>
           </div>
 
-          <HeroIllustration />
+          <div className="relative">
+            <div className="absolute -left-4 -top-4 hidden h-24 w-24 rounded-full bg-sunny/60 blur-2xl lg:block" />
+            <Card className="relative overflow-hidden p-6 sm:p-7">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-display text-lg font-extrabold text-ink">Info Tiket</h2>
+                <Badge variant={canBuy ? 'mint' : 'coral'}>
+                  {acara.penjualanStatus === 'aktif'
+                    ? 'Penjualan Dibuka'
+                    : acara.penjualanStatus === 'belum_dibuka'
+                      ? 'Belum Dibuka'
+                      : 'Penjualan Ditutup'}
+                </Badge>
+              </div>
+              <ul className="mt-5 space-y-3">
+                {ticketTypes.map((ticket) => (
+                  <li
+                    key={ticket.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl border border-ink/5 bg-cream px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-ink">{ticket.nama}</p>
+                      <p className="text-xs text-ink-soft">
+                        {ticket.kode === 'futsal' ? 'per tim · 5 pemain' : 'per orang'}
+                      </p>
+                    </div>
+                    <p className="shrink-0 font-display text-base font-extrabold text-brand">
+                      {formatRupiah(ticket.harga)}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-5 rounded-2xl bg-brand-soft px-4 py-3 text-xs leading-relaxed text-brand-dark">
+                <strong>Tanpa akun!</strong> Simpan kode pesanan dan link unik setelah checkout untuk
+                membuka Tiket Saya.
+              </div>
+            </Card>
+          </div>
         </Container>
       </section>
 
-      <section id="kategori" className="scroll-mt-24">
+      <section id="tiket" className="scroll-mt-24 py-10 sm:py-14">
         <Container>
           <SectionHeading
-            eyebrow="Kategori"
-            title="Jelajahi Sesuai Minatmu"
-            description="Pilih kategori favorit dan temukan event yang paling cocok untukmu."
-            action={
-              <Link
-                to="/events"
-                className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:text-brand-dark"
-              >
-                Lihat semua <Icon name="arrow-right" className="h-4 w-4" />
-              </Link>
-            }
+            eyebrow="Pilihan Tiket"
+            title="Pilih tiket Exporia kamu"
+            description="Harga dan kuota dapat berubah sewaktu-waktu. Harga final dihitung sistem saat pesanan dibuat."
           />
 
-          {categoriesQuery.isLoading ? (
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-              {Array.from({ length: 8 }).map((_, index) => (
-                <Skeleton key={index} className="h-28 rounded-2xl" />
+          {!canBuy ? (
+            <Alert variant="warning" title="Penjualan tiket belum/tidak dibuka" className="mt-6">
+              {acara.penjualanStatus === 'belum_dibuka'
+                ? `Penjualan akan dibuka pada ${acara.penjualanBukaAt ? formatDate(acara.penjualanBukaAt) : 'waktu yang diumumkan admin'}.`
+                : 'Penjualan tiket sedang ditutup. Silakan hubungi admin untuk informasi lebih lanjut.'}
+            </Alert>
+          ) : null}
+
+          <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+            {ticketTypes.map((ticket) => (
+              <TicketCard key={ticket.id} ticket={ticket} canBuy={canBuy} />
+            ))}
+          </div>
+        </Container>
+      </section>
+
+      <section className="py-10 sm:py-14">
+        <Container>
+          <SectionHeading
+            eyebrow="Cara Membeli"
+            title="Empat langkah, tiket QR siap dipakai"
+            description="Alur pembelian dibuat sederhana supaya kamu bisa langsung fokus ke acara."
+          />
+          <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {steps.map((step, index) => (
+              <Card key={step.title} className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-brand-soft text-brand">
+                    <Icon name={step.icon} className="h-5 w-5" />
+                  </span>
+                  <span className="font-display text-3xl font-extrabold text-ink/10">
+                    0{index + 1}
+                  </span>
+                </div>
+                <h3 className="mt-4 font-display text-lg font-bold text-ink">{step.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft">{step.description}</p>
+              </Card>
+            ))}
+          </div>
+        </Container>
+      </section>
+
+      <section id="jadwal" className="scroll-mt-24 py-10 sm:py-14">
+        <Container>
+          <SectionHeading
+            eyebrow="Rangkaian Acara"
+            title="Jadwal Exporia HIMATIF 2027"
+            description="Satu akhir pekan penuh kegiatan. Pastikan kamu membawa QR tiket yang sesuai sesi."
+          />
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
+            <Card className="p-6">
+              <Badge variant="sky" icon="calendar">
+                Sabtu, 23 Januari 2027
+              </Badge>
+              <h3 className="mt-4 font-display text-xl font-extrabold text-ink">Seminar Nasional</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                &ldquo;Build Your Future in the Digital Era&rdquo; yang mengembangkan potensi generasi
+                muda melalui inovasi dan teknologi.
+              </p>
+              <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-ink">
+                <Icon name="map-pin" className="h-4 w-4 text-brand" />
+                Kampus Universitas Tangerang Raya
+              </p>
+            </Card>
+            <Card className="p-6">
+              <Badge variant="sunny" icon="trophy">
+                Sabtu, 23 Januari 2027
+              </Badge>
+              <h3 className="mt-4 font-display text-xl font-extrabold text-ink">Lomba Futsal</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                Turnamen futsal antar tim mahasiswa. Maksimal 8 tim, masing-masing 5 pemain dengan
+                satu QR per pemain untuk absensi.
+              </p>
+              <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-ink">
+                <Icon name="map-pin" className="h-4 w-4 text-brand" />
+                Futsal King 2, Tigaraksa
+              </p>
+            </Card>
+            <Card className="p-6">
+              <Badge variant="brand" icon="sparkles">
+                Minggu, 24 Januari 2027
+              </Badge>
+              <h3 className="mt-4 font-display text-xl font-extrabold text-ink">Malam Puncak</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                Penutupan rangkaian Exporia HIMATIF 2027 dengan hiburan dan pengumuman juara.
+              </p>
+              <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-ink">
+                <Icon name="map-pin" className="h-4 w-4 text-brand" />
+                Kampus Universitas Tangerang Raya
+              </p>
+            </Card>
+          </div>
+        </Container>
+      </section>
+
+      <section className="py-10 sm:py-14">
+        <Container>
+          <div className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]">
+            <div>
+              <SectionHeading
+                eyebrow="FAQ"
+                title="Pertanyaan yang sering ditanya"
+                description="Masih ada kendala? Klik tombol WhatsApp di pojok kanan bawah untuk menghubungi admin."
+              />
+              <Link to="/tiket-saya" className={buttonClasses('secondary', 'md', 'mt-6')}>
+                <Icon name="search" className="h-4 w-4" />
+                Cek Pesanan Saya
+              </Link>
+            </div>
+            <div className="space-y-3">
+              {faqs.map((faq) => (
+                <details
+                  key={faq.question}
+                  className="group rounded-2xl border border-ink/5 bg-white p-5 shadow-soft"
+                >
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-bold text-ink">
+                    {faq.question}
+                    <Icon
+                      name="chevron-right"
+                      className="h-4 w-4 shrink-0 text-brand transition group-open:rotate-90"
+                    />
+                  </summary>
+                  <p className="mt-3 text-sm leading-relaxed text-ink-soft">{faq.answer}</p>
+                </details>
               ))}
             </div>
-          ) : categoriesQuery.isError ? (
-            <Alert variant="error" className="mt-8" title="Kategori gagal dimuat">
-              {getErrorMessage(categoriesQuery.error)}
-            </Alert>
-          ) : (
-            <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-              {categoriesQuery.data?.map((category) => {
-                const visual = getCategoryVisual(category.slug);
-                return (
-                  <Link
-                    key={category.id}
-                    to={`/events?category=${category.slug}`}
-                    className="group flex flex-col items-center gap-2.5 rounded-2xl border border-ink/5 bg-white px-3 py-5 text-center shadow-soft transition hover:-translate-y-1 hover:border-brand/20 hover:shadow-lift"
-                  >
-                    <span
-                      className={`flex h-12 w-12 items-center justify-center rounded-2xl ${visual.softClass} ${visual.textClass} transition group-hover:scale-105`}
-                    >
-                      <CategoryIcon icon={category.icon} className="h-6 w-6" />
-                    </span>
-                    <span className="text-xs font-bold leading-tight text-ink">{category.name}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          )}
-        </Container>
-      </section>
-
-      <section className="mt-16">
-        <Container>
-          <SectionHeading
-            eyebrow="Event Populer"
-            title="Event Pilihan Minggu Ini"
-            description="Rekomendasi event yang sedang ramai diperbincangkan."
-            action={
-              <Link
-                to="/events"
-                className="inline-flex items-center gap-1.5 text-sm font-bold text-brand hover:text-brand-dark"
-              >
-                Lihat semua <Icon name="arrow-right" className="h-4 w-4" />
-              </Link>
-            }
-          />
-
-          <div className="mt-8">
-            {featuredQuery.isLoading ? (
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {Array.from({ length: 4 }).map((_, index) => (
-                  <EventCardSkeleton key={index} />
-                ))}
-              </div>
-            ) : featuredQuery.isError ? (
-              <Alert variant="error" title="Event gagal dimuat">
-                <p>{getErrorMessage(featuredQuery.error)}</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => void featuredQuery.refetch()}
-                >
-                  <Icon name="refresh" className="h-4 w-4" /> Coba lagi
-                </Button>
-              </Alert>
-            ) : featuredQuery.data && featuredQuery.data.items.length > 0 ? (
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {featuredQuery.data.items.map((event) => (
-                  <EventCard key={event.id} event={event} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                icon="calendar"
-                title="Belum ada event populer"
-                description="Event yang dipublikasikan organizer akan muncul di sini."
-                action={<LinkButton to="/events">Jelajahi semua event</LinkButton>}
-              />
-            )}
           </div>
         </Container>
       </section>
-
-      <section className="mt-20">
-        <Container>
-          <div className="relative overflow-hidden rounded-[36px] bg-ink px-6 py-12 sm:px-12 lg:px-16">
-            <div
-              className="pointer-events-none absolute -left-20 -top-20 h-72 w-72 rounded-full opacity-50 blur-3xl"
-              style={{ background: 'radial-gradient(circle,#7656F6,transparent 70%)' }}
-              aria-hidden="true"
-            />
-            <div
-              className="pointer-events-none absolute -bottom-24 right-0 h-80 w-80 rounded-full opacity-40 blur-3xl"
-              style={{ background: 'radial-gradient(circle,#FF6B6B,transparent 70%)' }}
-              aria-hidden="true"
-            />
-            <div className="pointer-events-none absolute right-10 top-10 hidden h-24 w-24 rotate-12 rounded-3xl bg-sunny/90 lg:block" aria-hidden="true" />
-            <div className="pointer-events-none absolute bottom-10 right-32 hidden h-10 w-10 rounded-full bg-mint lg:block" aria-hidden="true" />
-
-            <div className="relative max-w-2xl">
-              <Badge variant="sunny" icon="star" className="bg-white/10 text-sunny">
-                Untuk Organizer
-              </Badge>
-              <h2 className="mt-4 font-display text-3xl font-extrabold leading-tight text-white sm:text-4xl">
-                Siap membuat event yang tak terlupakan?
-              </h2>
-              <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/70">
-                HIMATIX dirancang untuk membantu organizer mengelola event, tiket, peserta, dan
-                laporan dalam satu tempat.
-              </p>
-              <div className="mt-7 flex flex-wrap gap-3">
-                <LinkButton to="/untuk-organizer" variant="sunny" size="lg">
-                  Pelajari HIMATIX untuk Organizer
-                </LinkButton>
-                <Link
-                  to="/events"
-                  className="inline-flex h-13 items-center gap-2 rounded-xl border-2 border-white/30 px-6 text-base font-semibold text-white transition hover:bg-white/10"
-                >
-                  Jelajahi Event
-                </Link>
-              </div>
-            </div>
-          </div>
-        </Container>
-      </section>
-    </>
+    </div>
   );
 }

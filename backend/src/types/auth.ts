@@ -1,25 +1,12 @@
 import type { Request } from 'express';
 
-export interface RoleAssignment {
-  key: string;
-  organizerId: string | null;
-}
+export type AdminRole = 'admin' | 'petugas';
 
-export interface AuthenticatedUser {
+export interface AdminContext {
   id: string;
-  name: string;
+  nama: string;
   email: string;
-  phone: string | null;
-  avatarUrl: string | null;
-  status: string;
-  createdAt: string;
-}
-
-export interface AuthContext {
-  user: AuthenticatedUser;
-  roles: RoleAssignment[];
-  permissions: string[];
-  organizerIds: string[];
+  role: AdminRole;
 }
 
 export interface RequestMeta {
@@ -38,8 +25,9 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      auth?: AuthContext;
+      admin?: AdminContext;
       validated?: unknown;
+      validatedBySource?: Partial<Record<'body' | 'query' | 'params', unknown>>;
     }
   }
 }
